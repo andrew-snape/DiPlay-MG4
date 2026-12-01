@@ -5,12 +5,31 @@ Wireless CarPlay for the MG4 head unit. This is a personal fork of
 for an Australian **MG4 on SWI165 firmware** (`SWI165-29176-1100R11`, Android 9,
 AUTUS SAIC MT2712, 1920x720 panel). Upstream is tested on SWI69.
 
-Current build: **0.4.0**. Car-test builds install as
+Current build: **0.5.0** (pre-release: its new call and Siri switches are not yet tried in the car). Car-test builds install as
 `com.shihab.diplay.hudtest`, alongside any upstream `com.shihab.diplay` install.
 Run one at a time. The version has no test suffix from 0.3.2 on.
 
 Versions are `MAJOR.MINOR.PATCH` from 0.3.0 on. Earlier test builds were `0.2.9-mg4.N`,
 so "mg4.N" in the tables below means one of those builds. See [Versions](#versions).
+
+## Screenshots
+
+Taken from a debug build of `main` (0.4.0 plus unreleased changes) in an Android emulator at 1778x720, with the SWI165
+firmware property set so the MG4 Settings screen shows. There is no car, hotspot or iPhone,
+so the status row reads "Setup needs attention". The emulator build has the system user ID
+removed. Car screens are not shown.
+
+![Home](docs/screenshots/home.png)
+
+Settings is two panes, like iPad Settings: categories on the left, the chosen one on the right.
+
+![Settings: Connection](docs/screenshots/settings-connection.png)
+![Settings: Display](docs/screenshots/settings-display.png)
+![Settings: Sound](docs/screenshots/settings-sound.png)
+![Settings: Car](docs/screenshots/settings-car.png)
+![Settings: General](docs/screenshots/settings-general.png)
+![Settings: Help](docs/screenshots/settings-help.png)
+![Settings: About](docs/screenshots/settings-about.png)
 
 ## What works on SWI165
 
@@ -37,8 +56,8 @@ so "mg4.N" in the tables below means one of those builds. See [Versions](#versio
 | USB CarPlay | Removed in mg4.96. The car's own wired CarPlay holds the iPhone, so MG4CPlay cannot claim it. Use the car's built-in CarPlay for a cable |
 | Wi-Fi high performance | Test build (mg4.91): keeps the car's Wi-Fi out of power saving during CarPlay (from xcertplay 1.4.1). Being tested against the 160 s freezes |
 | Video while parked | Built in (upstream feature, gated on the MG4's gear P). Not yet tested in the car |
-| Call echo | Test build (0.4.0): software echo suppression on calls, since the head unit has no echo canceller. Not yet tried in the car |
-| Car MFi chip | Test build (0.4.0): read-only probe of the car's MFi chip, plus an optional switch to sign with it. Not yet tried in the car |
+| Call echo | Test build (0.4.0): software echo suppression on calls. Unreleased: **Car echo canceller for calls (test)** uses the car's own phone audio path so the head unit cancels echo (worked in an SWI68 car in kennyvv's fork; not yet tried on SWI165) |
+| Car MFi chip | Test build (0.4.0): read-only probe of the car's MFi chip, plus an optional switch to sign with it. The car has an MFi 3.0 chip, and the probe's signature test is fixed for it in `main` (unreleased). Not yet tried in the car |
 | Stock app ports | Test build (0.4.0): Telecom call mirroring, car phone mode, music source tag, screen size, narrow-band calls and more. Not yet tried in the car |
 | Dashboard map, song, album art, lane guidance and wheel joystick | Experimental, off by default (Settings > Experimental, ported from kennyvv/DiPlay-MG4-Plus, unreleased). Plus's car test (2026-11-08, SWI68): map, song, album art and joystick worked; lanes were not tried. Not yet tried in this SWI165 car |
 | No Bluetooth settings during hands-free | Ported from Plus: with hybrid Bluetooth audio, a phone still on hands-free no longer sends the driver to Bluetooth settings. Not yet tried in the car |
@@ -83,6 +102,9 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | Music buffer | Sound | 750 ms. Try 1000 ms if music skips on a weak Wi-Fi link. 2000 ms (mg4.96) rides out a short dropout and adds about a second of music delay. |
 | Echo suppression on calls | Sound | On (not yet tried in the car). The head unit has no echo canceller, so DiPlay turns the call microphone down while it only hears the other person's own voice coming back from the speakers. |
 | Microphone (test) | Sound | Automatic uses the plain microphone for calls and voice recognition for Siri, the same as Stock. Plain microphone for both or call processing can be chosen to compare. |
+| Car echo canceller for calls (test) | Sound | Off (not yet tried on SWI165). Calls play on the car's own phone output and record from its phone microphone, as the car's own CarPlay does, so the car removes the echo. Falls back to the normal path if that doesn't work. **Test call echo** compares both paths without a call. |
+| Calls get their own audio focus (test) | Sound | Off (not yet tried on SWI165). A call asks the car for audio ahead of music for the whole call, as the car's own CarPlay does. |
+| Car microphone processing for Siri (test) | Sound | Off (not yet tried on SWI165). Siri records through the car's own Siri microphone path and noise reduction. Falls back to the normal microphone. |
 | Show calls to the car (test), Car phone mode for calls (test), Tag music as CarPlay (test) | Sound | Off, off, off. Copy the stock CarPlay app: mirror calls into the car's Telecom, tell the car's audio policy a CarPlay call is on, mark music as the car's CarPlay source. Not yet tried in the car. |
 | Screen size reported to iPhone | Display | Automatic. Stock (244 x 80 mm) tells the iPhone the car's own app's physical size, which changes how big CarPlay draws icons and text; the picture size is unchanged. Applies after you reconnect. Not yet tried in the car. |
 | Narrow-band calls (test) | Sound | Off. Offers the iPhone only 8 kHz audio for calls, as the car's own app can. Siri and music are unchanged. Applies after you reconnect. Not yet tried in the car. |
@@ -227,6 +249,10 @@ by [@fatihdonmezdev](https://github.com/fatihdonmezdev). Based on
 [xcertplay](https://github.com/shilapi/xcertplay), GPL-3.0. The home/settings UI
 adapts [DiAuto](https://github.com/shihabal3amri/DiAuto), AGPL-3.0; that license is
 included in `docs/licenses`. Preserve those notices when distributing modifications.
+
+The car echo canceller for calls (`libmg4_call_audio`, `StockCallAudio`, Test call echo) is
+ported from [kennyvv/DiPlay-MG4-Plus](https://github.com/kennyvv/DiPlay-MG4-Plus) by
+[@kennyvv](https://github.com/kennyvv).
 
 The Android 9 call microphone uses [Concentus](https://github.com/lostromb/concentus)
 (BSD-3-Clause), a pure-Java Opus encoder.
