@@ -9,6 +9,8 @@ import java.net.Inet6Address
 import java.net.InetAddress
 import java.math.BigInteger
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Identity of one CarPlay audio stream: the stream type plus its CarPlay audio type. */
 data class AudioStreamId(val type: Int, val audioType: String)
@@ -31,8 +33,8 @@ interface MediaSink {
 
 /**
  * Concrete [AirPlayMediaHandler] that binds the screen, audio and iAP2 DataStream ports,
- * decrypts their payloads, and hands decoded media to a [MediaSink]. Telephony and speech
- * streams can additionally return a PCM microphone uplink through the sink.
+ * decrypts their payloads, and hands decoded media to a [MediaSink]. Calls, speech and app recordings
+ * can return microphone audio through the sink.
  */
 class CarPlayMediaEngine(
     private val sink: MediaSink,
@@ -61,7 +63,8 @@ class CarPlayMediaEngine(
 
     private val streams = ConcurrentHashMap<StreamKey, Closeable>()
     private val audioMeta = ConcurrentHashMap<StreamKey, AudioMeta>()
-    private val pendingMicrophone = ConcurrentHashMap<StreamKey, MicrophoneConfig>()
+    private class MicrophoneRequest(val config: MicrophoneConfig, var started: Boolean = false)
+    private val microphones = ConcurrentHashMap<StreamKey, MicrophoneRequest>()
     private val audioCaptures = ConcurrentHashMap<StreamKey, AudioPacketCapture>()
     private val pendingIapTunnels = ConcurrentHashMap<AirPlaySession, PendingIapTunnel>()
     private val videoSettingsChannels = ConcurrentHashMap<AirPlaySession, VideoSettingsChannel>()
@@ -125,7 +128,7 @@ class CarPlayMediaEngine(
         streams.remove(streamKey)?.close()
         audioMeta.remove(streamKey)
         audioCaptures.remove(streamKey)?.close()
-        if (pendingMicrophone.remove(streamKey) != null) sink.onMicrophoneStopped(streamId)
+        stopMicrophone(streamKey)
         sink.onAudioStopped(streamId)
 
         val key = outputKey(session, stream) ?: return null
@@ -144,8 +147,8 @@ class CarPlayMediaEngine(
         val connectionId = stream["streamConnectionID"]
         val latencyMs = (stream["audioLatencyMs"] as? Number)?.toInt() ?: 0
         val meta = AudioMeta(type, format, connectionId, latencyMs)
-        val microphone = microphoneConfig(session, type, stream, format)
-        if (microphone != null) pendingMicrophone[streamKey] = microphone
+        val microphone = microphoneConfig(session, type, stream, format)?.let { MicrophoneRequest(it) }
+        if (microphone != null) microphones[streamKey] = microphone
 
         val capture = audioCaptureDirectory?.let { AudioPacketCapture(it, type) }
         if (capture != null) audioCaptures[streamKey] = capture
@@ -156,7 +159,7 @@ class CarPlayMediaEngine(
                     meta.firstSample = firstSample
                     meta.originNs = System.nanoTime()
                     sink.onAudioStarted(streamId, format, firstSample)
-                    microphone?.let { sink.onMicrophoneStarted(streamId, it) }
+                    microphone?.let { startMicrophone(streamKey, it) }
                 }
 
                 override fun onRtp(rtp: ByteArray, sample: Int) =
@@ -181,10 +184,19 @@ class CarPlayMediaEngine(
         }
         session.logDebug(
             "airplay audio stream request type=$type keys=${stream.keys.sorted()} " +
-                "senderControlPort=${senderControlPort ?: "none"}",
+                "senderControlPort=${senderControlPort ?: "none"} microphone=${microphone != null}",
         )
         streams[streamKey] = audio
         audioMeta[streamKey] = meta
+        // Like upstream DiPlay #566, allow a recording with no playback packets.
+        // Calls still wait for the far-end audio path used for echo cancellation.
+        if (microphone != null && audioType != "telephony") {
+            microphoneScheduler.schedule({
+                if (startMicrophone(streamKey, microphone)) {
+                    session.logDebug("Microphone $audioType: started without playback after ${SILENT_START_MS}ms")
+                }
+            }, SILENT_START_MS, TimeUnit.MILLISECONDS)
+        }
         return linkedMapOf(
             "type" to type,
             "dataPort" to dataPort,
@@ -338,7 +350,7 @@ class CarPlayMediaEngine(
         val tornDown = streams.keys.filter { it.session === session && it.type == type }
         tornDown.forEach { key ->
             val streamId = AudioStreamId(key.type, key.audioType)
-            if (pendingMicrophone.remove(key) != null) sink.onMicrophoneStopped(streamId)
+            stopMicrophone(key)
             audioMeta.remove(key)
             audioCaptures.remove(key)?.close()
             sink.onAudioStopped(streamId)
@@ -355,8 +367,8 @@ class CarPlayMediaEngine(
             .filter { isScreenStreamType(it.type) }
             .forEach { sink.onScreenStreamActive(it.type, false) }
         sessionStreams.forEach { streams.remove(it)?.close() }
+        microphones.keys.filter { it.session === session }.forEach(::stopMicrophone)
         audioMeta.clear()
-        pendingMicrophone.clear()
         audioCaptures.values.forEach(AudioPacketCapture::close)
         audioCaptures.clear()
     }
@@ -380,6 +392,27 @@ class CarPlayMediaEngine(
         return dataStreamKey(session, stream, DATASTREAM_OUTPUT_KEY)
     }
 
+    // Serialize both start paths with removal. A delayed task for a replaced stream
+    // must never open the microphone for the new stream, even with the same type.
+    private fun startMicrophone(key: StreamKey, request: MicrophoneRequest): Boolean {
+        var started = false
+        microphones.computeIfPresent(key) { _, current ->
+            if (current === request && !current.started) {
+                current.started = true
+                sink.onMicrophoneStarted(AudioStreamId(key.type, key.audioType), current.config)
+                started = true
+            }
+            current
+        }
+        return started
+    }
+
+    private fun stopMicrophone(key: StreamKey) {
+        if (microphones.remove(key)?.started == true) {
+            sink.onMicrophoneStopped(AudioStreamId(key.type, key.audioType))
+        }
+    }
+
     private fun microphoneConfig(
         session: AirPlaySession,
         type: Int,
@@ -387,9 +420,7 @@ class CarPlayMediaEngine(
         format: AudioFormat,
     ): MicrophoneConfig? {
         if (!microphoneEnabled || type != STREAM_TYPE_MAIN_AUDIO) return null
-        if (format.audioType != "telephony" && format.audioType != "speechrecognition") return null
-        val port = (stream["dataPort"] as? Number)?.toInt() ?: return null
-        if (port !in 1..65535) return null
+        val port = microphonePort(format.audioType, stream) ?: return null
         val host = session.remoteAddress ?: return null
         val key = dataStreamKey(session, stream, DATASTREAM_INPUT_KEY) ?: return null
         val formatBits = (stream["audioFormat"] as? Number)?.toLong() ?: 0L
@@ -440,6 +471,15 @@ class CarPlayMediaEngine(
         type == STREAM_TYPE_MAIN_SCREEN || type == STREAM_TYPE_ALT_SCREEN
 
     private companion object {
+        const val SILENT_START_MS = 500L
+        val microphoneScheduler by lazy {
+            ScheduledThreadPoolExecutor(1) { task ->
+                Thread(task, "carplay-mic-start").apply { isDaemon = true }
+            }.apply {
+                setKeepAliveTime(5, TimeUnit.SECONDS)
+                allowCoreThreadTimeOut(true)
+            }
+        }
         const val TAG = "xcertplay-usb"
         const val STREAM_TYPE_MAIN_SCREEN = 110
         const val STREAM_TYPE_ALT_SCREEN = 111
@@ -452,6 +492,21 @@ class CarPlayMediaEngine(
         const val FIRST_REMOTE_CONTROL_STREAM_ID = 3L
         const val OPUS_24K = 0x20000000L
         const val OPUS_48K = 0x40000000L
+    }
+}
+
+// Upstream DiPlay #548: default and compatibility can be either playback or
+// recording. A return port implies input only when the iPhone omits the flag.
+internal fun microphonePort(audioType: String, stream: Map<String, Any?>): Int? {
+    val port = (stream["dataPort"] as? Number)?.toLong()?.takeIf { it in 1L..65535L }?.toInt() ?: return null
+    return when (audioType) {
+        "telephony", "speechrecognition" -> port
+        "default", "compatibility" -> when (val input = stream["input"]) {
+            null, true -> port
+            is Number -> if (input.toInt() != 0) port else null
+            else -> null
+        }
+        else -> null
     }
 }
 

@@ -59,6 +59,8 @@ class MicrophoneRecordingTest {
 
             repeat(MicrophoneRecording.MAX_FILES + 2) { File(directory, "mic-2026010$it-000000-old.wav").writeBytes(ByteArray(1)) }
             MicrophoneRecording.directory = directory
+            assertNull(MicrophoneRecording.open("default", 48_000, 1))
+            assertNull(MicrophoneRecording.open("compatibility", 48_000, 1))
             val writer = MicrophoneRecording.open("speechrecognition", 48_000, 1)!!
             writer.close()
             val names = MicrophoneRecording.files(directory).map { it.name }

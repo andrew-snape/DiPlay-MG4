@@ -9,6 +9,23 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CarPlayMediaEngineTest {
+    @Test fun recordingRequestsNeedAValidPortAndPlaybackCannotOpenTheMic() {
+        val port = mapOf("dataPort" to 5000L)
+        for (type in listOf("default", "compatibility")) {
+            assertEquals(5000, microphonePort(type, port))
+            assertEquals(5000, microphonePort(type, port + ("input" to true)))
+            assertEquals(5000, microphonePort(type, port + ("input" to 1L)))
+            assertNull(microphonePort(type, port + ("input" to false)))
+            assertNull(microphonePort(type, port + ("input" to 0L)))
+            assertNull(microphonePort(type, mapOf("input" to true)))
+            assertNull(microphonePort(type, mapOf("dataPort" to 65536)))
+        }
+        assertNull(microphonePort("media", port))
+        assertNull(microphonePort("alert", port))
+        assertEquals(5000, microphonePort("speechrecognition", port))
+        assertEquals(5000, microphonePort("telephony", port))
+    }
+
     @Test
     fun streamConnectionIdUsesUnsignedDecimalForHkdfSalt() {
         assertEquals("18446744073709551615", unsignedPlistDecimal(-1L))
