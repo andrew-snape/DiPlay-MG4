@@ -1,7 +1,7 @@
 # Unreleased
-- **Car hotspot.** On supported MG4s, opening the app or tapping Connect in Car hotspot mode starts the saved hotspot and waits up to 12 seconds for Android to report it ready. If startup fails, you can retry or open car settings. Wi-Fi Direct leaves the car hotspot alone. Needs a car test (A4).
+- **Car hotspot.** On supported MG4s, opening the app or tapping Connect in Car hotspot mode starts the saved hotspot and waits up to 12 seconds for Android to report it ready. If startup fails, you can retry or open car settings. Wi-Fi Direct leaves the car hotspot alone. If the firmware hides the hotspot state, opening the app still asks for it once. Needs a car test (A4).
 
-- **Voice notes and dictation.** Accept app microphone requests on the default and compatibility audio streams (upstream DiPlay [#548](https://github.com/shihabal3amri/DiPlay/pull/548)). For recordings without playback, start the microphone after 500 ms (upstream [#566](https://github.com/shihabal3amri/DiPlay/issues/566)). Calls still wait for playback. Needs a car test (D2l).
+- **Voice notes and dictation.** Accept app microphone requests on the default and compatibility audio streams (upstream DiPlay [#548](https://github.com/shihabal3amri/DiPlay/pull/548)). For recordings without playback, start the microphone after 500 ms (upstream [#566](https://github.com/shihabal3amri/DiPlay/issues/566)). Calls still wait for playback, and the microphone stays off if CarPlay disconnects during setup. Needs a car test (D2l).
 
 # MG4CPlay 0.5.0 (SWI165 fork), 2026-11-25 (pre-release)
 

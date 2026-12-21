@@ -397,6 +397,9 @@ class CarPlayMediaEngine(
     private fun startMicrophone(key: StreamKey, request: MicrophoneRequest): Boolean {
         var started = false
         microphones.computeIfPresent(key) { _, current ->
+            // The session can close while SETUP is still adding this stream, after
+            // onSessionClosed has already cleaned up. Drop the request instead of opening the mic.
+            if (key.session.isClosed) return@computeIfPresent if (current.started) current else null
             if (current === request && !current.started) {
                 current.started = true
                 sink.onMicrophoneStarted(AudioStreamId(key.type, key.audioType), current.config)

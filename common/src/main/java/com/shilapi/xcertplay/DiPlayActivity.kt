@@ -107,6 +107,7 @@ class DiPlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashRecorder.install(this)
         com.shilapi.xcertplay.vehicle.VehicleIntegration.onAppOpened(applicationContext)
+        requestHotspotWhenStateHidden()
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = BG; window.navigationBarColor = BG
         applySystemBars()
@@ -599,6 +600,16 @@ class DiPlayActivity : ComponentActivity() {
                 progress.isIndeterminate = false
                 progress.progress = it
             }
+        }
+    }
+
+    /** Some firmware hides whether the hotspot is on. Ask once when the app opens, without waiting for it. */
+    private fun requestHotspotWhenStateHidden() {
+        if (Mg4FirmwareProfile.detect().isMg4 && !CarPlayBackgroundSession.hasSession() &&
+            AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
+            CarHotspotStatus.isEnabled(this) == null
+        ) {
+            CarHotspotController.enable(applicationContext)
         }
     }
 

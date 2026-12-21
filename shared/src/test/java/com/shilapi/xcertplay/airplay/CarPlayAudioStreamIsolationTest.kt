@@ -91,6 +91,28 @@ class CarPlayAudioStreamIsolationTest {
         }
     }
 
+    @Test fun sessionClosedDuringSetupNeverOpensTheMicrophone() {
+        val started = LinkedBlockingQueue<String>()
+        val engine = CarPlayMediaEngine(object : MediaSink {
+            override fun onMicrophoneStarted(id: AudioStreamId, config: MicrophoneConfig) {
+                started.add(id.audioType)
+            }
+        }, microphoneEnabled = true)
+        val session = session()
+        val secret = session.sharedSecret
+        try {
+            session.close()
+            engine.onSessionClosed(session)
+            session.pairVerify.javaClass.getDeclaredField("sharedSecret").apply { isAccessible = true }
+                .set(session.pairVerify, secret)
+            // SETUP finishes after the close has already cleaned up.
+            assertNotNull(engine.onAudio(session, 100, setup("default") + mapOf("audioFormat" to 0x4000L, "dataPort" to 7001)))
+            assertNull(started.poll(1500, TimeUnit.MILLISECONDS))
+        } finally {
+            engine.onSessionClosed(session)
+        }
+    }
+
     private fun setup(audioType: String): Map<String, Any?> = mapOf(
         "audioType" to audioType,
         "audioFormat" to 0x8000L,
