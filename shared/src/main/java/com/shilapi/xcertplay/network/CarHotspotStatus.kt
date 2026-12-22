@@ -6,9 +6,6 @@ import java.io.File
 
 /**
  * Reads whether the head unit's own Wi-Fi hotspot is on, for the "Car hotspot" link.
- *
- * DiPlay does not turn the hotspot on itself: that needs a permission Android only grants over
- * ADB. The user turns it on in the car settings.
  */
 object CarHotspotStatus {
     private const val WIFI_AP_STATE_ENABLED = 13

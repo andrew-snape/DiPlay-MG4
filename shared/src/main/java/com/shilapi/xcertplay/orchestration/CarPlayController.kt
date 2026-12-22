@@ -38,6 +38,8 @@ import com.shilapi.xcertplay.mfi.Iap2MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.MfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.RemoteMfiAuthenticationClient
 import com.shilapi.xcertplay.mfi.LocalMfiAuthenticationClient
+import com.shilapi.xcertplay.network.CarHotspotController
+import com.shilapi.xcertplay.network.CarHotspotStatus
 import com.shilapi.xcertplay.network.CarPlayBonjour
 import com.shilapi.xcertplay.network.diagnosticSummary
 import com.shilapi.xcertplay.network.CarPlayVpnService
@@ -1962,10 +1964,18 @@ class CarPlayController(
 
     private fun startWirelessHotspot(generation: Int): WirelessHotspotInfo {
         val hotspotMode = config.wirelessHotspotMode
-        if (hotspotMode == WirelessHotspotMode.MANUAL &&
-            com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(appContext) == false
-        ) {
-            throw IOException("The car hotspot is off. Turn it on in the car settings and connect again.")
+        if (hotspotMode == WirelessHotspotMode.MANUAL) {
+            // Session restarts can bypass the launcher after the car switches off an idle AP.
+            val enabled = if (isMg4) {
+                CarHotspotController.ensureEnabled(appContext) { isStaleWirelessRun(generation) }
+            } else {
+                CarHotspotStatus.isEnabled(appContext)
+            }
+            if (isStaleWirelessRun(generation)) throw IOException("Hotspot startup cancelled")
+            debugLog("Car hotspot enabled=${enabled ?: "unknown"}")
+            if (enabled == false) {
+                throw IOException("The car hotspot is off. Turn it on in the car settings and connect again.")
+            }
         }
         val manager: WirelessHotspotManager = when (hotspotMode) {
             WirelessHotspotMode.WIFI_P2P -> if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {

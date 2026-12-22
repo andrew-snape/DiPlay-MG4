@@ -36,9 +36,14 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
 import com.shilapi.xcertplay.vehicle.VehicleSettings
 import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.network.CarHotspotController
+import com.shilapi.xcertplay.network.CarHotspotStatus
 import com.shilapi.xcertplay.orchestration.ManualHotspotBand
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
 import com.shilapi.xcertplay.transport.EvChargingConnectors
@@ -53,6 +58,8 @@ class DiPlayActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var page = "home"
     private var pendingCarHotspotSetup = false
+    private var startingHotspot = false
+    private var connectAfterHotspot = false
     private var setupError: String? = null
     private var status: TextView? = null
     private var connectButton: Button? = null
@@ -100,7 +107,7 @@ class DiPlayActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         CrashRecorder.install(this)
         com.shilapi.xcertplay.vehicle.VehicleIntegration.onAppOpened(applicationContext)
-        CarHotspotController.enable(applicationContext)
+        requestHotspotWhenStateHidden()
         WindowCompat.setDecorFitsSystemWindows(window, true)
         window.statusBarColor = BG; window.navigationBarColor = BG
         applySystemBars()
@@ -151,8 +158,13 @@ class DiPlayActivity : ComponentActivity() {
         page = intent.getStringExtra("page") ?: "home"; render()
         handleWirelessRecovery()
         if (intent.getStringExtra("page") == null) {
+            startHotspotOnLaunch()
             if (CarPlayBackgroundSession.hasSession()) openConnectedCarPlayFromLauncher()
-            else handler.postDelayed({ openConnectedCarPlayFromLauncher() }, HOTSPOT_START_DELAY_MS)
+            else handler.postDelayed({
+                if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED && page == "home") {
+                    openConnectedCarPlayFromLauncher()
+                }
+            }, LAUNCH_DELAY_MS)
         }
     }
     override fun onSaveInstanceState(outState: Bundle) {
@@ -184,17 +196,23 @@ class DiPlayActivity : ComponentActivity() {
         if (initialLaunch) {
             initialLaunch = false
             if (setupError == null && intent.getStringExtra("page") == null) {
+                startHotspotOnLaunch()
                 handler.postDelayed({
+                    if (lifecycle.currentState != androidx.lifecycle.Lifecycle.State.RESUMED || page != "home") return@postDelayed
                     if (!openConnectedCarPlayFromLauncher() &&
                         DiPlayPreferences.autoConnect(this)
                     ) {
                         connect(AirPlayPersistence.loadWirelessEnabled(this))
                     }
-                }, if (CarPlayBackgroundSession.hasSession()) 0 else HOTSPOT_START_DELAY_MS)
+                }, if (CarPlayBackgroundSession.hasSession()) 0 else LAUNCH_DELAY_MS)
             }
         }
     }
-    override fun onPause() { handler.removeCallbacks(tick); super.onPause() }
+    override fun onPause() {
+        connectAfterHotspot = false
+        handler.removeCallbacks(tick)
+        super.onPause()
+    }
     override fun onDestroy() { pairing?.close(); pairing = null; reportDownload?.close(); reportDownload = null; super.onDestroy() }
 
     private fun render() {
@@ -261,8 +279,17 @@ class DiPlayActivity : ComponentActivity() {
             else -> getString(R.string.hotspot_hint_p2p)
         }
         card.addView(label(connectionHint, 15, MUTED).apply { setPadding(0, dp(14), 0, 0) })
-        card.addView(button(getString(R.string.start_car_hotspot), false) { triggerCarHotspot() }, matchButton(10, 56))
-        if (carHotspotOff()) {
+        if (!startingHotspot && AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
+            CarHotspotStatus.isEnabled(this) != true
+        ) {
+            card.addView(button(getString(R.string.start_car_hotspot), false) {
+                if (CarHotspotStatus.isEnabled(this) == null) {
+                    val accepted = CarHotspotController.enable(applicationContext)
+                    toast(getString(if (accepted) R.string.hotspot_start_requested else R.string.hotspot_start_failed))
+                } else triggerCarHotspot()
+            }, matchButton(10, 56))
+        }
+        if (!startingHotspot && carHotspotOff()) {
             card.addView(label(getString(R.string.msg_car_hotspot_off, AirPlayPersistence.loadManualHotspotSsid(this)), 15, WARNING).apply { setPadding(0, dp(14), 0, 0) })
             card.addView(button(getString(R.string.open_car_hotspot_settings), false) { openCarWifiSettings() }, matchButton(10, 56))
         }
@@ -576,17 +603,46 @@ class DiPlayActivity : ComponentActivity() {
         }
     }
 
-    private fun triggerCarHotspot() {
-        val accepted = CarHotspotController.enable(applicationContext)
-        toast(getString(if (accepted) R.string.hotspot_start_requested else R.string.hotspot_start_failed))
-        handler.postDelayed({
-            if (!isFinishing && !isDestroyed && page == "home") render()
-        }, 1_500)
+    /** Some firmware hides whether the hotspot is on. Ask once when the app opens, without waiting for it. */
+    private fun requestHotspotWhenStateHidden() {
+        if (Mg4FirmwareProfile.detect().isMg4 && !CarPlayBackgroundSession.hasSession() &&
+            AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
+            CarHotspotStatus.isEnabled(this) == null
+        ) {
+            CarHotspotController.enable(applicationContext)
+        }
+    }
+
+    private fun startHotspotOnLaunch() {
+        if (Mg4FirmwareProfile.detect().isMg4 && !CarPlayBackgroundSession.hasSession() && carHotspotOff()) {
+            triggerCarHotspot()
+        }
+    }
+
+    private fun triggerCarHotspot(connectWhenReady: Boolean = false) {
+        connectAfterHotspot = connectAfterHotspot || connectWhenReady
+        if (startingHotspot) return
+        startingHotspot = true
+        if (page == "home") render()
+        lifecycleScope.launch {
+            val ready = runInterruptible(Dispatchers.IO) {
+                CarHotspotController.ensureEnabled(applicationContext)
+            }
+            startingHotspot = false
+            val resumeConnection = connectAfterHotspot
+            connectAfterHotspot = false
+            if (isFinishing || isDestroyed ||
+                AirPlayPersistence.loadWirelessHotspotMode(this@DiPlayActivity) != WirelessHotspotMode.MANUAL
+            ) return@launch
+            if (page == "home") render()
+            if (!resumeConnection || CarPlayBackgroundSession.hasSession()) return@launch
+            if (ready == false) carHotspotOffDialog() else connect(true)
+        }
     }
 
     private fun carHotspotOff(): Boolean =
         AirPlayPersistence.loadWirelessHotspotMode(this) == WirelessHotspotMode.MANUAL &&
-            com.shilapi.xcertplay.network.CarHotspotStatus.isEnabled(this) == false
+            CarHotspotStatus.isEnabled(this) == false
 
     private fun carHotspotOffDialog() {
         AlertDialog.Builder(this).setTitle(getString(R.string.car_hotspot_is_off))
@@ -897,7 +953,11 @@ class DiPlayActivity : ComponentActivity() {
             toast(getString(R.string.save_the_name_and_password_from_the_car_s_hotspot_settings))
             return
         }
-        if (wireless && carHotspotOff()) { carHotspotOffDialog(); return }
+        if (wireless && carHotspotOff()) {
+            if (Mg4FirmwareProfile.detect().isMg4) triggerCarHotspot(connectWhenReady = true)
+            else carHotspotOffDialog()
+            return
+        }
         if (wireless && DiPlayPreferences.phoneAddress(this) == null) {
             pendingWireless = true; choosePhone(); return
         }
@@ -1056,6 +1116,7 @@ class DiPlayActivity : ComponentActivity() {
             setupError != null -> getString(R.string.setup_needs_attention)
             CarPlayBackgroundSession.active -> getString(R.string.carplay_connected)
             running -> getString(R.string.connecting_to_your_iphone)
+            startingHotspot -> getString(R.string.starting_wireless_hotspot)
             DiPlayPreferences.phoneAddress(this)?.let { DiPlayBluetooth.isConnected(this, it) } == false ->
                 getString(R.string.iphone_bluetooth_not_connected)
             DiPlayPreferences.phoneAddress(this) != null -> "${getString(R.string.status_ready_for_prefix)}${DiPlayPreferences.phoneName(this)}"
@@ -1093,6 +1154,9 @@ class DiPlayActivity : ComponentActivity() {
         appendLine("Android ${Build.VERSION.RELEASE} / API ${Build.VERSION.SDK_INT}")
         appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Connection: ${if (AirPlayPersistence.loadWirelessEnabled(appContext)) "wireless" else "USB"}")
+        if (AirPlayPersistence.loadWirelessHotspotMode(appContext) == WirelessHotspotMode.MANUAL) {
+            appendLine("Car hotspot: enabled=${CarHotspotStatus.isEnabled(appContext) ?: "unknown"}")
+        }
         appendLine("Authentication: local experimental beta identity; no remote fallback")
         appendLine("CarPlay setup: ${if (setupError == null) "ready" else "authentication unavailable"}")
         appendLine("Saved video preference (may differ from active session): ${if (AirPlayPersistence.loadHevcChoice(appContext) ?: Mg4FirmwareProfile.detect().isMg4) "HEVC" else "H.264"}; ${AirPlayPersistence.loadFps(appContext)} fps")
@@ -1504,7 +1568,7 @@ class DiPlayActivity : ComponentActivity() {
     private fun space(height: Int) = View(this).apply { layoutParams = LinearLayout.LayoutParams(1, dp(height)) }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     companion object {
-        private const val HOTSPOT_START_DELAY_MS = 1_500L
+        private const val LAUNCH_DELAY_MS = 1_500L
         private val BG = Color.rgb(12, 17, 27)
         private val SURFACE = Color.rgb(21, 30, 44)
         private val BORDER = Color.rgb(42, 56, 75)

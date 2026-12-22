@@ -11,6 +11,17 @@ import android.util.Log
 
 /** Enables the head unit's saved Android 9 SoftAP configuration on MG platform builds. */
 object CarHotspotController {
+    /** Worker thread only. Request acceptance is asynchronous, not proof that the AP is up. */
+    fun ensureEnabled(context: Context, cancelled: () -> Boolean = { false }): Boolean? {
+        check(Looper.myLooper() != Looper.getMainLooper())
+        return awaitHotspot(
+            state = { CarHotspotStatus.isEnabled(context) },
+            request = { enable(context) },
+            cancelled = cancelled,
+            pause = { Thread.sleep(250) },
+        )
+    }
+
     fun enable(context: Context): Boolean {
         if (CarHotspotStatus.isEnabled(context) == true) {
             Log.i(TAG, "MG hotspot already enabled")
@@ -22,6 +33,8 @@ object CarHotspotController {
             Log.w(TAG, "MG hotspot enable failed: WifiManager unavailable")
             return false
         }
+
+        if (hotspotIsStarting(wifi)) return true
 
         val legacyAccepted = runCatching {
             val configuration = WifiManager::class.java
@@ -60,7 +73,9 @@ object CarHotspotController {
                     else Log.w(TAG, "MG hotspot start failed through tethering service: $resultCode")
                 }
             }
-            val method = service.javaClass.methods.firstOrNull { candidate ->
+            // The Binder proxy implementation can be private on Android 9.
+            // Invoke the public IConnectivityManager interface declared by mService.
+            val method = serviceField.type.methods.firstOrNull { candidate ->
                 candidate.name == "startTethering" &&
                     candidate.parameterTypes.all { type ->
                         type == Int::class.javaPrimitiveType ||
@@ -95,4 +110,23 @@ object CarHotspotController {
     private const val WIFI_AP_STATE_ENABLING = 12
     private const val WIFI_AP_STATE_ENABLED = 13
     private const val TETHERING_WIFI = 0
+}
+
+/** Allow up to 12 s for the radio to start. A hidden AP state must not block connection. */
+internal fun awaitHotspot(
+    state: () -> Boolean?,
+    request: () -> Boolean,
+    cancelled: () -> Boolean,
+    pause: () -> Unit,
+): Boolean? {
+    val initial = state()
+    if (initial != false || cancelled()) return initial
+    if (!request()) return state()
+    repeat(48) {
+        if (cancelled()) return false
+        pause()
+        val current = state()
+        if (current != false) return current
+    }
+    return false
 }

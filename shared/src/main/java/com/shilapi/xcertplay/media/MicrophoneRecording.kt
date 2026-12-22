@@ -26,6 +26,8 @@ object MicrophoneRecording {
 
     /** Opens the next recording, deleting the oldest so at most [MAX_FILES] remain; null when off or on failure. */
     internal fun open(audioType: String, sampleRate: Int, channels: Int): WavWriter? {
+        // The diagnostic switch covers Siri and calls. Exclude app voice notes.
+        if (audioType != "speechrecognition" && audioType != "telephony") return null
         val target = directory ?: return null
         return runCatching {
             target.mkdirs()

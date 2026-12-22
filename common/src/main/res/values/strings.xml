@@ -5,7 +5,7 @@
     <string name="wifi_direct_band_auto">Automatic (5 GHz first)</string>
     <string name="wifi_direct_band_2_4">2.4 GHz only</string>
     <string name="wifi_direct_band_desc">Automatic tries 5 GHz and falls back to 2.4 GHz if the car refuses it. Choose 2.4 GHz only if the iPhone cannot join on 5 GHz.</string>
-    <string name="hotspot_hint_manual">Built-in car hotspot · Keep the car hotspot, Bluetooth and your iPhone’s Wi-Fi on.</string>
+    <string name="hotspot_hint_manual">Built-in car hotspot · Keep Bluetooth and your iPhone’s Wi-Fi on.</string>
     <string name="hotspot_hint_local">Open Connection setup to save your built-in car hotspot details.</string>
     <string name="hotspot_hint_p2p">Wi-Fi Direct · Keep the car’s Wi-Fi switch, Bluetooth and your iPhone’s Wi-Fi on.</string>
     <string name="hotspot_mode_manual_desc">Use the car’s own hotspot. Select 5 GHz in car settings if available.</string>
@@ -55,11 +55,11 @@
     <string name="status_waiting_reenumeration">Waiting for iPhone re-enumeration</string>
     <string name="status_attaching_ncm">Attaching NCM/AirPlay network</string>
     <string name="status_failed">Failed: %1$s</string>
-    <string name="msg_car_hotspot_off">The car hotspot “%1$s” is off. Turn it on in the car settings before connecting.</string>
+    <string name="msg_car_hotspot_off">The car hotspot “%1$s” is off. Try starting it again or open the car settings.</string>
     <string name="home_public_preview">PUBLIC PREVIEW  ·\u0020\u0020</string>
     <string name="choose_iphone_prefix">Choose iPhone ·\u0020</string>
     <string name="about_public_preview_prefix">Public preview ·\u0020</string>
-    <string name="msg_car_hotspot_connect">MG4CPlay connects through the car hotspot “%1$s”. Turn it on in the car settings, then connect.</string>
+    <string name="msg_car_hotspot_connect">The car hotspot “%1$s” is still off. Tap Connect to try again or turn it on in the car settings.</string>
     <string name="edit_saved_hotspot_prefix">Edit saved hotspot ·\u0020</string>
     <string name="status_ready_for_prefix">Ready for\u0020</string>
     <string name="audio_stream_unavailable">Stream type %1$d is unavailable here (state=%2$s)</string>

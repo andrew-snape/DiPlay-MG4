@@ -104,6 +104,7 @@ class AirPlaySession(
     val controllerId: String? get() = pairVerify.verifiedControllerId
     val sharedSecret: ByteArray? get() = pairVerify.shared?.copyOf()
     val videoInCar: Boolean get() = config.videoInCar
+    internal val isClosed: Boolean get() = closed.get()
     @Volatile private var videoPlaybackEnabled = false
 
     fun syncedNtp(): BigInteger = ntp.syncedNtp()
