@@ -1,5 +1,7 @@
 # Unreleased
 
+# MG4CPlay 0.7.0 (SWI165 fork), 2027-01-01 (pre-release)
+
 Ideas and car facts from MG4Play (Skittle6938/MG4Link), a CarPlay app for other MG4 firmware. The code here is our own. None of it has been tried on SWI165.
 
 - **Call and Siri microphone no longer waits for the network.** Recording and sending now run on separate threads with a short queue between them, so a slow encode or Wi-Fi send can't make Android drop what you say. MG4Play lost about 30% of the voice on an MG4 when both ran on one thread, as ours did. Always on. The microphone log line adds `capturedMs=`, `dropped=` and `queueMax=`.

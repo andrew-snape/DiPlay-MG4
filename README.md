@@ -5,7 +5,7 @@ Wireless CarPlay for the MG4 head unit. This is a personal fork of
 for an Australian **MG4 on SWI165 firmware** (`SWI165-29176-1100R11`, Android 9,
 AUTUS SAIC MT2712, 1920x720 panel). Upstream is tested on SWI69.
 
-Current build: **0.6.0** (pre-release: its hotspot start and voice note microphone are not yet tried in the car). Car-test builds install as
+Current build: **0.7.0** (pre-release: its call microphone, dashboard and hotspot changes are not yet tried in the car). Car-test builds install as
 `com.shihab.diplay.hudtest`, alongside any upstream `com.shihab.diplay` install.
 Run one at a time. The version has no test suffix from 0.3.2 on.
 
@@ -59,8 +59,8 @@ Settings is two panes, like iPad Settings: categories on the left, the chosen on
 | Call echo | Test build (0.4.0): software echo suppression on calls. Unreleased: **Car echo canceller for calls (test)** uses the car's own phone audio path so the head unit cancels echo (worked in an SWI68 car in kennyvv's fork; not yet tried on SWI165) |
 | Car MFi chip | Test build (0.4.0): read-only probe of the car's MFi chip, plus an optional switch to sign with it. The car has an MFi 3.0 chip, and the probe's signature test is fixed for it in `main` (unreleased). Not yet tried in the car |
 | Stock app ports | Test build (0.4.0): Telecom call mirroring, car phone mode, music source tag, screen size, narrow-band calls and more. Not yet tried in the car |
-| Call and Siri microphone | Unreleased: recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
-| Song and map on the dashboard, 5 GHz hotspot | Unreleased: optional tests, off by default. Not yet tried in the car |
+| Call and Siri microphone | Test build (0.7.0): recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
+| Song and map on the dashboard, 5 GHz hotspot | Test build (0.7.0): optional tests, off by default. Not yet tried in the car |
 | Dark mode | Follows the car's own day/night, which switches with the headlights. Confirmed in the car (2026-11-03): headlights on turned the car, Android and CarPlay dark. Dark mode at sunset is an option (mg4.92: off by default) |
 
 The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).
