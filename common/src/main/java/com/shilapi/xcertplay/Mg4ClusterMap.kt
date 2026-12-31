@@ -16,6 +16,7 @@ import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
 import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
+import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
 import com.shilapi.xcertplay.airplay.ClusterMapDisplay
 import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.orchestration.CarPlayController
@@ -24,9 +25,9 @@ import com.shilapi.xcertplay.vehicle.VehicleIntegration
 /**
  * Apple Maps in the dashboard's navigation page (SWI165 test, off by default).
  *
- * Works only if the dashboard is an Android display. Nobody has seen an SWI165 display list yet, so
- * with no second screen the iPhone is never offered the map and nothing changes. The map window is
- * there only while the car reports its navigation page; a page that can't be read keeps it hidden.
+ * Works only if the dashboard is an Android display. With no second screen the iPhone is never
+ * offered the map and nothing changes. The map window is there only while the car reports its
+ * navigation page; a page that can't be read keeps it hidden.
  */
 internal object Mg4ClusterMap {
     private const val STREAM_TYPE = 111
@@ -45,28 +46,31 @@ internal object Mg4ClusterMap {
         val log: (String) -> Unit,
     ) {
         @Volatile var ended = false
-        // Worker thread.
         var page: Int? = -1
-        var visible = false
+        @Volatile var visible = false
         var toldStream = 0
         var toldVisible = false
-        // Main thread.
         var view: SurfaceView? = null
         var surface: Surface? = null
     }
 
     @Volatile private var run: Run? = null
+    val isShown: Boolean get() = run?.visible == true
 
     /** The dashboard screen to offer the iPhone, or null when the test is off or there isn't one. */
     fun displayConfig(context: Context, log: (String) -> Unit): AirPlayDisplayConfig? {
-        if (!AirPlayPersistence.loadClusterMap(context)) return null
+        val content = AirPlayPersistence.loadClusterMap(context) ?: return null
         val display = findDisplay(context) ?: run {
             log("Cluster map: on, but Android has no dashboard display; not offered")
             return null
         }
         val bounds = boundsOn(display)
-        log("Cluster map: offered on display=${display.displayId} at ${bounds.x},${bounds.y} side=${bounds.side}")
-        return ClusterMapDisplay.config(bounds)
+        val size = AirPlayPersistence.loadClusterMapSize(context)
+        log(
+            "Cluster map: offered ${content.name} size=${size.name} " +
+                "on display=${display.displayId} at ${bounds.x},${bounds.y} side=${bounds.side}",
+        )
+        return CarPlayClusterDisplay.config(content, size)
     }
 
     fun attach(context: Context, controller: CarPlayController, sink: AndroidMediaSink, log: (String) -> Unit) {
@@ -101,7 +105,6 @@ internal object Mg4ClusterMap {
             run.log("Cluster map: ${if (visible) "shown" else "hidden"}")
             main.post { if (visible) show(run) else hide(run) }
         }
-        // Lets the iPhone stop drawing a map nobody can see. Each new stream has to be told again.
         if (stream > 0 && (stream != run.toldStream || visible != run.toldVisible)) {
             if (run.controller.setClusterMapShown(visible)) {
                 run.toldStream = stream
@@ -143,7 +146,6 @@ internal object Mg4ClusterMap {
     private fun hide(run: Run) {
         val view = run.view ?: return
         run.view = null
-        // The decoder has to let go of the surface before the window goes.
         releaseSurface(run)
         runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
     }

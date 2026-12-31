@@ -59,13 +59,15 @@ screen such as MG4Dash never show the stock card, so they don't need it.
 | Car echo canceller for calls | Not yet tried on SWI165 (worked on SWI68 in kennyvv's fork). Test plan I15, I16 |
 | Car microphone for Siri, calls' own audio focus | Not yet tried on SWI165 (worked on SWI68 in kennyvv's fork). Test plan I17, I18 |
 | Stock app ports | Not yet tried in the car: show calls to the car (Telecom), car phone mode, Tag music as CarPlay, Microphone (stock), vendor call listener, phone focus retry, display report, mute key during Siri, stock native library export. Test plan section I |
+| Dashboard map, song, album art, lane guidance and wheel joystick | Experimental (Settings > Experimental), off by default, ported from kennyvv/DiPlay-MG4-Plus. Plus's car test on 2026-11-08 (SWI68): map, song, album art and joystick worked; lane guidance not tried. Not yet tried in this SWI165 car. The cluster square is read from the SWI68 firmware (260 px, display 1); this car's cluster app is assumed to match. Test plan J |
+| No Bluetooth settings while hands-free is up | Ported from Plus: with hybrid Bluetooth audio and no A2DP device, a phone still on hands-free no longer opens Bluetooth settings. Not yet tried in the car. Test plan J8 |
+| Settings screen | Two-pane iOS-style Settings (Connection, Display, Sound, Car, Experimental, General, Help, About) on MG4 only; a bar offers **Reconnect now** after changes that need it. Built, not yet tried in the car. See [SETTINGS_REDESIGN_PLAN.md](./SETTINGS_REDESIGN_PLAN.md) |
 | Microphone sending | Not yet tried in the car: recording and sending on separate threads, and a muted car microphone opened for CarPlay. Always on. Test plan J1, J2 |
 | Sound requested as the car's CarPlay | Not yet tried in the car. Off by default. Test plan J3 |
-| Song on the dashboard | Not yet tried in the car. Feeds the stock media browser with details from MG4Play, only if its binder has the expected name. Off by default. Test plan J4 |
+| Song on the dashboard | Not yet tried in the car. Feeds the stock media browser with details from MG4Play and draws the experimental cluster card. Off by default. Test plan J3, J4 |
 | Apple Maps on the dashboard | Not yet tried in the car. Needs Android to list a second screen; unknown on SWI165. Page number and position come from MG4Play on other firmware. Off by default. Test plan J5 |
 | Car hotspot on 5 GHz | Not yet tried in the car. Pauses the car's own Wi-Fi. Off by default. Test plan J6 |
 | H.264 without reorder delay | Not yet tried in the car. HEVC is the default, so it only matters with Efficient video off. Test plan J7 |
-| Settings screen | Two-pane iOS-style Settings (Connection, Display, Sound, Car, General, Help, About) on MG4 only; a bar offers **Reconnect now** after changes that need it. Built, not yet tried in the car. See [SETTINGS_REDESIGN_PLAN.md](./SETTINGS_REDESIGN_PLAN.md) |
 
 ## Signing note
 
