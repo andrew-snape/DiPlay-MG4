@@ -4,6 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.ResultReceiver
@@ -12,14 +13,28 @@ import android.util.Log
 /** Enables the head unit's saved Android 9 SoftAP configuration on MG platform builds. */
 object CarHotspotController {
     /** Worker thread only. Request acceptance is asynchronous, not proof that the AP is up. */
-    fun ensureEnabled(context: Context, cancelled: () -> Boolean = { false }): Boolean? {
+    fun ensureEnabled(
+        context: Context,
+        cancelled: () -> Boolean = { false },
+        /** Test: move the hotspot to 5 GHz first (Android 9 only). */
+        fiveGhz: Car5GhzRequest? = null,
+        log: (String) -> Unit = { Log.i(TAG, it) },
+    ): Boolean? {
         check(Looper.myLooper() != Looper.getMainLooper())
-        return awaitHotspot(
+        fun start() = awaitHotspot(
             state = { CarHotspotStatus.isEnabled(context) },
             request = { enable(context) },
             cancelled = cancelled,
             pause = { Thread.sleep(250) },
         )
+        val changed = fiveGhz != null && Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
+            Car5GhzHotspot.prepare(context, fiveGhz, cancelled, log)
+        val started = start()
+        if (started != false || !changed || cancelled()) return started
+        // A hotspot on its old settings beats no CarPlay.
+        log("Hotspot 5 GHz: hotspot didn't start; trying its old settings")
+        Car5GhzHotspot.undoSettings(context, log)
+        return start()
     }
 
     fun enable(context: Context): Boolean {

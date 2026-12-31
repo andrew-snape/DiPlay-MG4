@@ -106,3 +106,17 @@ browser directly and the cluster needs nothing else.
 The exported APK has **no `classes.dex`**: the code was compiled ahead of time, and the
 dex lives beside it on the car as `oat/arm64/*.vdex` (and `.odex`). The interface's
 descriptor and transaction codes are in there. Not guessed here.
+
+### The feed, from MG4Play
+
+MG4Play (Skittle6938/MG4Link) feeds the same package on other MG4 firmware. Not checked on
+SWI165. DiPlay's version is `Mg4ClusterMedia`, which sends nothing unless the binder reports this
+descriptor:
+
+- Bind action `com.allgo.action.carplayservice`; descriptor
+  `com.allgo.remoteui.mediabrowserservice.RemoteUIMediaBrowserServiceInterface`.
+- 1, metadata: title, album, artist, picture size twice, picture (JPEG), playlist, length in
+  ms, rating.
+- 2, playback: state (2 playing, 3 paused), source, position in seconds, shuffle, repeat,
+  repeat one, position known.
+- 3, session status: 1 on, 0 off.

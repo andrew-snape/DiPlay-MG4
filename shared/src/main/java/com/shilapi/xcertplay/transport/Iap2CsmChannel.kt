@@ -32,6 +32,11 @@ class Iap2CsmChannel private constructor(
             closed || terminalFailure != null
         }
 
+    /** See [Iap2LinkChannel.fileTransferHandler]. */
+    fun setFileTransferHandler(handler: ((ByteArray) -> ByteArray?)?) {
+        link.fileTransferHandler = handler
+    }
+
     /** Waits for the underlying link to negotiate a writable session 10. */
     fun awaitReady(timeoutMillis: Long): Boolean {
         requireTimeout(timeoutMillis)

@@ -206,6 +206,14 @@
     <string name="call_echo_suppression">Echo suppression on calls</string>
     <string name="microphone_recording">Record microphone (test)</string>
     <string name="settings_footer_microphone">For comparing how well Siri and callers hear you. PCM sends Siri plain audio instead of Opus; if CarPlay loses sound, turn it off. Record microphone keeps the first 10 seconds of each Siri request and call on the car and adds them to Download to iPhone. Turning it off deletes them.</string>
+    <string name="mg4_cluster_song">Song on the dashboard (test)</string>
+    <string name="mg4_cluster_song_description">Song on the dashboard sends the title, artist, album art and position to the dashboard and home screen through the car’s own CarPlay media service. The car may only show it when Tag music as CarPlay (Sound) is on too. Not yet tried in the car. Applies next time CarPlay connects.</string>
+    <string name="mg4_cluster_map">Apple Maps on the dashboard (test)</string>
+    <string name="mg4_cluster_map_description">Apple Maps on the dashboard draws a small live map on the dashboard’s navigation page. It only works if the car lets apps draw there, and the map could cover something the car shows in that spot, so try it parked first. Not yet tried in the car. Applies next time CarPlay connects.</string>
+    <string name="mg4_hotspot_5ghz">Keep the car hotspot on 5 GHz (test)</string>
+    <string name="mg4_hotspot_5ghz_description">Keep the car hotspot on 5 GHz helps if CarPlay stutters. While it is on, DiPlay turns off the car’s own Wi-Fi and changes the hotspot’s band and channel; the hotspot’s name and password stay the same. Turning it off puts them back, so do that before you remove the app. Not yet tried in the car.</string>
+    <string name="mg4_sound_as_carplay">Ask for sound as the car’s CarPlay (test)</string>
+    <string name="mg4_sound_as_carplay_description">Ask for sound as the car’s CarPlay uses the name of the car’s own CarPlay app when music, calls and Siri ask to play, which the dashboard and home screen may look for. If sound goes missing, turn it off. Not yet tried in the car.</string>
     <string name="mg4_cluster_directions">Directions on the dashboard (test)</string>
     <string name="mg4_sunset_dark_mode">Dark mode at sunset</string>
     <string name="mg4_sunset_dark_mode_description">Switches CarPlay to dark between sunset and sunrise, worked out from the car’s position and the clock. Off (the default) follows the car’s own day/night, which changes with the headlights.</string>

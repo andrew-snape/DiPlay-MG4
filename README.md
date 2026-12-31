@@ -5,7 +5,7 @@ Wireless CarPlay for the MG4 head unit. This is a personal fork of
 for an Australian **MG4 on SWI165 firmware** (`SWI165-29176-1100R11`, Android 9,
 AUTUS SAIC MT2712, 1920x720 panel). Upstream is tested on SWI69.
 
-Current build: **0.6.0** (pre-release: its hotspot start and voice note microphone are not yet tried in the car). Car-test builds install as
+Current build: **0.7.0** (pre-release: its call microphone, dashboard and hotspot changes are not yet tried in the car). Car-test builds install as
 `com.shihab.diplay.hudtest`, alongside any upstream `com.shihab.diplay` install.
 Run one at a time. The version has no test suffix from 0.3.2 on.
 
@@ -61,6 +61,8 @@ Settings is two panes, like iPad Settings: categories on the left, the chosen on
 | Stock app ports | Test build (0.4.0): Telecom call mirroring, car phone mode, music source tag, screen size, narrow-band calls and more. Not yet tried in the car |
 | Dashboard map, song, album art, lane guidance and wheel joystick | Experimental, off by default (Settings > Experimental, ported from kennyvv/DiPlay-MG4-Plus, unreleased). Plus's car test (2026-11-08, SWI68): map, song, album art and joystick worked; lanes were not tried. Not yet tried in this SWI165 car |
 | No Bluetooth settings during hands-free | Ported from Plus: with hybrid Bluetooth audio, a phone still on hands-free no longer sends the driver to Bluetooth settings. Not yet tried in the car |
+| Call and Siri microphone | Test build (0.7.0): recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
+| Song and map on the dashboard, 5 GHz hotspot, CarPlay sound tag and H.264 delay | Test build (0.7.0): optional tests, off by default. Not yet tried in the car |
 | Dark mode | Follows the car's own day/night, which switches with the headlights. Confirmed in the car (2026-11-03): headlights on turned the car, Android and CarPlay dark. Dark mode at sunset is an option (mg4.92: off by default) |
 
 The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).
@@ -118,6 +120,10 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | Lane guidance on the dashboard (Off, Car icons, Drawn by MG4CPlay) | Experimental | Off. Needs Directions on the dashboard. Applies after you reconnect. Not yet tried in a car. |
 | Song on the dashboard, Album art on the song card | Experimental | Off, off. Draws the CarPlay song, and the cover, on the cluster's Music page. Album art changes the iAP2 link, so turn it off first if CarPlay misbehaves. Applies after you reconnect. Not yet tried in this car. |
 | Steering-wheel joystick for CarPlay | Experimental | Off. Hold the joystick centre in CarPlay to move CarPlay's highlight with the joystick. Takes effect at once. Adds an accessibility service. Not yet tried in this car. |
+| Song on the dashboard (test) | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service, and shows the experimental cluster card. Probably needs **Tag music as CarPlay (test)** too. Not yet tried in the car. |
+| Apple Maps on the dashboard (test) | Car | Off. Offered only when Android exposes a second screen; draws on the Navigation page and hides in reverse or screen-off. Try it parked first. Not yet tried in the car. |
+| Keep the car hotspot on 5 GHz (test) | Connection | Off. Shown for Car hotspot only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz; turning it off puts both back, so do that before removing the app. Not yet tried in the car. |
+| Ask for sound as the car's CarPlay (test) | Sound | Off. Asks the car for sound under the name of its own CarPlay app. Not yet tried in the car. |
 | Diagnostics, updates, permissions | General, Help, About | Settings changes are listed in the diagnostic report. |
 
 Hidden on MG4 because the firmware profile sets them: audio focus, advanced audio channel mapping, and the music audio channel.
@@ -253,6 +259,10 @@ included in `docs/licenses`. Preserve those notices when distributing modificati
 The car echo canceller for calls (`libmg4_call_audio`, `StockCallAudio`, Test call echo) is
 ported from [kennyvv/DiPlay-MG4-Plus](https://github.com/kennyvv/DiPlay-MG4-Plus) by
 [@kennyvv](https://github.com/kennyvv).
+
+The dashboard song and map details, the 5 GHz hotspot approach, the separate microphone sender
+and the CarPlay-named sound request follow findings published by [MG4Play](https://github.com/Skittle6938/MG4Link)
+(AGPL-3.0). The code here was written separately.
 
 The Android 9 call microphone uses [Concentus](https://github.com/lostromb/concentus)
 (BSD-3-Clause), a pure-Java Opus encoder.

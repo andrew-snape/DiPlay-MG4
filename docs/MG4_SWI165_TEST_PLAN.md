@@ -151,9 +151,9 @@ Not yet tried in the car. Each step is MG4 only and, unless noted, behind a sett
 | I17 | Microphone (test) on Automatic, **Car microphone processing for Siri (test)** on, reconnect. Fan on medium: ask Siri three things (a message, a place, a song). Repeat one with the switch off | Siri understands at least as well as with it off, with no gaps or cut-off endings | `Microphone test: ... siriCarMic=ok`; `Microphone speechrecognition: started source=car Siri input (VOICE_RECOGNITION, flag 0x100, 24000 Hz)`. Bad signs: `car input gave no audio; switched`, `car Siri input not used (rate=...)` (note the rate) |
 | I18 | **Calls get their own audio focus (test)** on, reconnect. Play music, then make a call, talk 20 s, hang up | Music stops for the call and comes back after; the call is clear; the car's screen and volume treat it as a call | `Microphone test: ... callOwnFocus=on`; during the call `Audio: focus requested channel=CALL gain=2 granted=1 tracks=MEDIA,CALL callOwnFocus=on`; after it `Audio: focus requested channel=MEDIA gain=1`. `granted=0` then `phone focus retry` means the car refused it |
 
-## J. Experimental dashboard and wheel features (ported from Plus)
+## J. Experimental dashboard and wheel features
 
-Ported from kennyvv/DiPlay-MG4-Plus. In Plus's car test (2026-11-08, SWI68) the map, song, album art and joystick worked; lane guidance was not tried. None of it is tried in this SWI165 car. Each step is behind a switch in Settings > Experimental that is off by default. Turn one on at a time, reconnect (the joystick needs no reconnect), and note the time. Each session logs `Experimental: map= size= lanes= song= art= wheel=` so the report shows what was on.
+The map, song, album art, lane guidance and joystick were ported from kennyvv/DiPlay-MG4-Plus. In Plus's car test (2026-11-08, SWI68) the map, song, album art and joystick worked; lane guidance was not tried. MG4Play-derived tests are also listed here. None of these tests has been tried in this SWI165 car. The Plus options are off by default in Settings > Experimental; MG4Play tests are off by default in their settings categories. Turn one on at a time, reconnect where noted, and record the time.
 
 | # | Step | Pass | Log lines |
 |---|---|---|---|
@@ -166,6 +166,21 @@ Ported from kennyvv/DiPlay-MG4-Plus. In Plus's car test (2026-11-08, SWI68) the 
 | J6a | Lane guidance **Off**, reconnect, navigate | Directions behave exactly as before (no lane arrows, no change to CarPlay) | no `Cluster nav: lanes` or `Cluster lanes:` lines |
 | J7 | **Steering-wheel joystick for CarPlay** on (no reconnect). With CarPlay on screen, hold the joystick centre for half a second. Move it up and down, left and right, then press the centre. Hold the centre again | A toast says CarPlay control on. Up and down step CarPlay's highlight, left and right nudge, the centre selects, and music does not skip or change volume. Holding again says off and the joystick returns to volume and tracks. Out of CarPlay mode a short centre press still mutes, after about half a second | `Wheel: CarPlay control on`, `Wheel: CarPlay control off`, `Wheel key: code=299 ... (joystick active)`, `Wheel raw key: code=` lines. `Wheel: service connected` may be missing: it logs only once a CarPlay session is attached |
 | J8 | Hybrid Bluetooth audio (CarPlay audio over Wi-Fi off), pair the phone, start CarPlay so iOS drops A2DP while hands-free stays up | The Bluetooth settings screen does not open over CarPlay | `car source: no A2DP device connected, hands-free is; leaving source alone` |
+
+## K. Ideas from MG4Play
+
+Not yet tried in the car. K1 and K2 are always on. The rest are SWI165 tests, off by default: turn one on at a time, reconnect, and note the time. Do K5 and K6 parked.
+
+| # | Step | Pass | Log lines |
+|---|---|---|---|
+| K1 | Make a 2 minute CarPlay call. Count to 50 out loud while the other person checks for gaps. Then ask Siri a long question | No missing or chopped words; Siri hears the whole question | the `Microphone` stats lines: `capturedMs=` keeps up with the call length, `dropped=0`, `queueMax=` small |
+| K2 | Only if a call or Siri was silent before: repeat it | You are heard, and the car's own phone still works afterwards | `Microphone: the car had it muted; opened for CarPlay muted=false`, then `Microphone: car mute put back`. No line means it wasn't muted |
+| K3 | **Ask for sound as the car's CarPlay (test)** on, reconnect. Play music, use Siri, make a call, then switch to radio and back | All sound plays and radio still takes over. Note anything new on the dashboard or home screen. If sound goes missing, turn it off | `SWI165 tests: ... soundAsCarPlay=on`, `Audio: focus requested ... granted=1` |
+| K4 | **Song on the dashboard (test)** on, reconnect, play music with the dashboard on its media page. Repeat with **Tag music as CarPlay (test)** on too. Skip, pause, then end CarPlay | Title, artist, art and progress show and follow changes; wheel next and previous still skip; the song clears at the end. Note which switches it needed | `Cluster media:` lines, and `Song on the dashboard:` near the top of the report |
+| K5 | Parked: **Apple Maps on the dashboard (test)** on, reconnect. Go through each dashboard page, start a route, then select reverse | A small map shows only on the navigation page, covers nothing important, and goes away in reverse and when CarPlay ends | `Cluster map: offered on display=` or `Android has no dashboard display; not offered`, `Cluster map: dashboard page=`, `shown`, `hidden` |
+| K6 | Parked, car Wi-Fi on: **Keep the car hotspot on 5 GHz (test)** on, connect with Car hotspot. Drive a usual route. Then turn the switch off and check the car's Wi-Fi and hotspot settings | The iPhone joins without a new password and there are fewer freezes. Afterwards the car's Wi-Fi is on and the hotspot's old band is back | `Hotspot 5 GHz: before up=`, `car Wi-Fi paused accepted=true off=true`, `saved band=5GHz channel=... result=true` |
+| K7 | Turn **Efficient video (HEVC)** off, reconnect, and scroll quickly in Maps and Music | Picture is clean and touch feels no slower than before. Turn HEVC back on after | `noReorder stream=` and `used=` |
+| K8 | Start MG4CPlay and save a report | The car MFi chip line says whether its signature matches its certificate | `matchesCert=true` |
 
 ## Known risks to check in code before release
 

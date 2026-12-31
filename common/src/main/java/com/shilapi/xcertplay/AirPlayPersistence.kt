@@ -63,6 +63,8 @@ object AirPlayPersistence {
     private const val KEY_CLUSTER_ALBUM_ART = "mg4_cluster_album_art"
     private const val KEY_CLUSTER_LANES = "mg4_cluster_lanes"
     private const val KEY_CARPLAY_WHEEL = "mg4_carplay_wheel"
+    private const val KEY_HOTSPOT_5GHZ = "mg4_hotspot_5ghz"
+    private const val KEY_SOUND_AS_CARPLAY = "mg4_sound_as_carplay"
     private const val KEY_AUDIO_MODE = "audio_mode"
     private const val KEY_ADVANCED_AUDIO_CHANNEL_MAPPING = "advanced_audio_channel_mapping"
     private const val KEY_AUDIO_FOCUS_ENABLED = "audio_focus_enabled"
@@ -210,9 +212,16 @@ object AirPlayPersistence {
             .apply()
     }
 
-    /** Experimental CarPlay map in the cluster square, or null when off (the default). */
+    /** Experimental CarPlay map selection, or null when off (the default). */
     fun loadClusterMap(context: Context): CarPlayClusterDisplay.Content? {
-        val name = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_CLUSTER_MAP, null)
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val name = try {
+            preferences.getString(KEY_CLUSTER_MAP, null)
+        } catch (_: ClassCastException) {
+            val migrated = if (preferences.getBoolean(KEY_CLUSTER_MAP, false)) CarPlayClusterDisplay.Content.MAP else null
+            preferences.edit().putString(KEY_CLUSTER_MAP, migrated?.name).apply()
+            return migrated
+        }
         return CarPlayClusterDisplay.Content.entries.firstOrNull { it.name == name }
     }
 
@@ -231,16 +240,6 @@ object AirPlayPersistence {
     fun saveClusterMapSize(context: Context, size: CarPlayClusterDisplay.Size) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putString(KEY_CLUSTER_MAP_SIZE, size.name)
-            .apply()
-    }
-
-    /** Experimental CarPlay song card in the cluster square, off by default. */
-    fun loadClusterSong(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_CLUSTER_SONG, false)
-
-    fun saveClusterSong(context: Context, enabled: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putBoolean(KEY_CLUSTER_SONG, enabled)
             .apply()
     }
 
@@ -285,6 +284,37 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_CLUSTER_DIRECTIONS, enabled)
             .apply()
+    }
+
+    // The four SWI165 tests below are off by default and always off on other firmware.
+
+    /** Show CarPlay's song and album art on the dashboard and home screen. */
+    fun loadClusterSong(context: Context): Boolean = loadSwi165Test(context, KEY_CLUSTER_SONG)
+
+    fun saveClusterSong(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_CLUSTER_SONG, enabled)
+
+    /** Keep the car's hotspot on 5 GHz. Changes the car's Wi-Fi and hotspot settings while on. */
+    fun loadHotspot5Ghz(context: Context): Boolean = loadSwi165Test(context, KEY_HOTSPOT_5GHZ)
+
+    fun saveHotspot5Ghz(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_HOTSPOT_5GHZ, enabled)
+
+    /** What the 5 GHz test needs to know, or null while it is off. */
+    fun hotspot5GhzRequest(context: Context): com.shilapi.xcertplay.network.Car5GhzRequest? =
+        if (!loadHotspot5Ghz(context)) null else com.shilapi.xcertplay.network.Car5GhzRequest(
+            loadManualHotspotBand(context), loadManualHotspotChannel(context),
+        )
+
+    /** Ask the car for sound under the stock CarPlay app's name. */
+    fun loadSoundAsCarPlay(context: Context): Boolean = loadSwi165Test(context, KEY_SOUND_AS_CARPLAY)
+
+    fun saveSoundAsCarPlay(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_SOUND_AS_CARPLAY, enabled)
+
+    private fun loadSwi165Test(context: Context, key: String): Boolean =
+        Mg4FirmwareProfile.detect().generation == Mg4FirmwareProfile.Generation.SWI165 &&
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, false)
+
+    private fun saveSwi165Test(context: Context, key: String, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, enabled).apply()
     }
 
     /** 0 from the stream, 1 limited (video) range, 2 full range. */

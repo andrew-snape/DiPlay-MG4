@@ -1,90 +1,173 @@
 package com.shilapi.xcertplay
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.os.PowerManager
+import android.util.DisplayMetrics
+import android.view.Display
+import android.view.Gravity
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
-import android.view.View
-import android.widget.FrameLayout
+import android.view.WindowManager
+import com.shilapi.xcertplay.airplay.AirPlayDisplayConfig
+import com.shilapi.xcertplay.airplay.CarPlayClusterDisplay
+import com.shilapi.xcertplay.airplay.ClusterMapDisplay
 import com.shilapi.xcertplay.media.AndroidMediaSink
+import com.shilapi.xcertplay.orchestration.CarPlayController
+import com.shilapi.xcertplay.vehicle.VehicleIntegration
 
 /**
- * Experimental: CarPlay's instrument-cluster stream in the MG4 cluster's centre square
- * ([Mg4ClusterSquare]).
+ * Apple Maps in the dashboard's navigation page (SWI165 test, off by default).
  *
- * The map covers the square only while the cluster shows its Navigation page, so the Music page
- * keeps the car's own song card (or [Mg4ClusterSong]); when the page is unreadable, the map stays.
- * The video buffer is the stream size, scaled into the square, so a larger stream draws Apple Maps
- * smaller. It is a SurfaceView on the hardware overlay layer, like the stock CarPlay app; a
- * TextureView was tried (swi68.8-9) and looked flatter in the car. A SurfaceView's layer ignores
- * window transparency, so the map hides by parking where the cluster never looks
- * ([Mg4ClusterSquare.Hide.PARK]).
+ * Works only if the dashboard is an Android display. With no second screen the iPhone is never
+ * offered the map and nothing changes. The map window is there only while the car reports its
+ * navigation page; a page that can't be read keeps it hidden.
  */
 internal object Mg4ClusterMap {
-    private const val SCREEN_TYPE_ALT = 111
+    private const val STREAM_TYPE = 111
+    private const val POLL_MILLIS = 500L
+    private const val DISPLAY_TYPE_BUILT_IN = 1
+    private const val DISPLAY_TYPE_HDMI = 2
 
-    /** Show the map on the Navigation page, or whenever the page cannot be read. */
-    fun visibleOn(tab: Int?): Boolean = tab == null || tab == Mg4ClusterSquare.TAB_NAVIGATION
+    private val main = Handler(Looper.getMainLooper())
+    private val worker by lazy { Handler(HandlerThread("mg4-cluster-map").apply { start() }.looper) }
 
-    private var square: Mg4ClusterSquare? = null
-    private var surface: Surface? = null
-    private var sink: AndroidMediaSink? = null
-    private var log: (String) -> Unit = {}
+    private class Run(
+        val app: Context,
+        val controller: CarPlayController,
+        val sink: AndroidMediaSink,
+        val display: Display,
+        val log: (String) -> Unit,
+    ) {
+        @Volatile var ended = false
+        var page: Int? = -1
+        @Volatile var visible = false
+        var toldStream = 0
+        var toldVisible = false
+        var view: SurfaceView? = null
+        var surface: Surface? = null
+    }
 
-    val isShown: Boolean get() = square != null
+    @Volatile private var run: Run? = null
+    val isShown: Boolean get() = run?.visible == true
 
-    /** Puts the square on the cluster and feeds it [sink]'s cluster stream of [streamSide] px. Main thread. */
-    fun attach(context: Context, sink: AndroidMediaSink, streamSide: Int, log: (String) -> Unit) {
-        this.log = log
-        if (this.sink !== sink) {
-            this.sink = sink
-            surface?.let { sink.setSurface(SCREEN_TYPE_ALT, it) }
+    /** The dashboard screen to offer the iPhone, or null when the test is off or there isn't one. */
+    fun displayConfig(context: Context, log: (String) -> Unit): AirPlayDisplayConfig? {
+        val content = AirPlayPersistence.loadClusterMap(context) ?: return null
+        val display = findDisplay(context) ?: run {
+            log("Cluster map: on, but Android has no dashboard display; not offered")
+            return null
         }
-        if (square == null) {
-            square = Mg4ClusterSquare.open(
-                context,
-                "MG4CPlay cluster map",
-                ::visibleOn,
-                { this.log("Cluster map: $it") },
-                hide = Mg4ClusterSquare.Hide.PARK,
-            ) { display ->
-                FrameLayout(display).apply {
-                    setBackgroundColor(Mg4ClusterSquare.BACKGROUND)
-                    addView(surfaceVideo(display, streamSide), FrameLayout.LayoutParams(-1, -1))
-                }
+        val bounds = boundsOn(display)
+        val size = AirPlayPersistence.loadClusterMapSize(context)
+        log(
+            "Cluster map: offered ${content.name} size=${size.name} " +
+                "on display=${display.displayId} at ${bounds.x},${bounds.y} side=${bounds.side}",
+        )
+        return CarPlayClusterDisplay.config(content, size)
+    }
+
+    fun attach(context: Context, controller: CarPlayController, sink: AndroidMediaSink, log: (String) -> Unit) {
+        detach(run?.controller)
+        if (!sink.hasClusterScreen) return
+        val app = context.applicationContext
+        val next = Run(app, controller, sink, findDisplay(app) ?: return, log)
+        run = next
+        worker.post { poll(next) }
+    }
+
+    fun detach(expected: CarPlayController?) {
+        val old = run ?: return
+        if (old.controller !== expected) return
+        run = null
+        old.ended = true
+        main.post { hide(old) }
+    }
+
+    private fun poll(run: Run) {
+        if (run.ended) return
+        val page = VehicleIntegration.clusterPage(run.app)
+        if (page != run.page) {
+            run.page = page
+            run.log("Cluster map: dashboard page=${page ?: "unreadable"}")
+        }
+        val screenOn = run.app.getSystemService(PowerManager::class.java)?.isInteractive != false
+        val stream = run.controller.clusterStream
+        val visible = stream > 0 && ClusterMapDisplay.visible(page, VehicleIntegration.rawGear(run.app), screenOn)
+        if (visible != run.visible) {
+            run.visible = visible
+            run.log("Cluster map: ${if (visible) "shown" else "hidden"}")
+            main.post { if (visible) show(run) else hide(run) }
+        }
+        if (stream > 0 && (stream != run.toldStream || visible != run.toldVisible)) {
+            if (run.controller.setClusterMapShown(visible)) {
+                run.toldStream = stream
+                run.toldVisible = visible
             }
-            this.log("Cluster map: stream ${streamSide}x$streamSide")
         }
+        worker.postDelayed({ poll(run) }, POLL_MILLIS)
     }
 
-    /** Takes the square off the cluster. Main thread. */
-    fun detach() {
-        surface?.let { sink?.clearSurface(SCREEN_TYPE_ALT, it) }
-        sink = null
-        if (square != null) log("Cluster map: window removed")
-        square?.remove()
-        square = null
-        surface = null
+    private fun show(run: Run) {
+        if (run.ended || run.view != null) return
+        runCatching {
+            val bounds = boundsOn(run.display)
+            val context = run.app.createDisplayContext(run.display)
+            val view = SurfaceView(context)
+            view.holder.addCallback(object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) {
+                    run.surface = holder.surface
+                    run.sink.setSurface(STREAM_TYPE, holder.surface)
+                }
+
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+                override fun surfaceDestroyed(holder: SurfaceHolder) = releaseSurface(run)
+            })
+            @Suppress("DEPRECATION")
+            val params = WindowManager.LayoutParams(
+                bounds.side, bounds.side, bounds.x, bounds.y,
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT,
+            ).apply { gravity = Gravity.TOP or Gravity.START }
+            context.getSystemService(WindowManager::class.java).addView(view, params)
+            run.view = view
+        }.onFailure { run.log("Cluster map: window failed ${it.javaClass.simpleName}") }
     }
 
-    private fun onSurface(next: Surface?, detail: String) {
-        val previous = surface
-        if (previous != null && previous !== next) sink?.clearSurface(SCREEN_TYPE_ALT, previous)
-        surface = next
-        if (next != null) {
-            sink?.setSurface(SCREEN_TYPE_ALT, next)
-            log("Cluster map: surface ready $detail")
+    private fun hide(run: Run) {
+        val view = run.view ?: return
+        run.view = null
+        releaseSurface(run)
+        runCatching { view.context.getSystemService(WindowManager::class.java).removeViewImmediate(view) }
+    }
+
+    private fun releaseSurface(run: Run) {
+        run.surface?.let { run.sink.clearSurface(STREAM_TYPE, it) }
+        run.surface = null
+    }
+
+    private fun boundsOn(display: Display): ClusterMapDisplay.Bounds {
+        val metrics = DisplayMetrics().also {
+            @Suppress("DEPRECATION")
+            display.getRealMetrics(it)
         }
+        return ClusterMapDisplay.bounds(metrics.widthPixels, metrics.heightPixels)
     }
 
-    private fun surfaceVideo(context: Context, streamSide: Int): View = SurfaceView(context).apply {
-        holder.setFixedSize(streamSide, streamSide)
-        holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) = onSurface(holder.surface, "overlay ${streamSide}x$streamSide")
-
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
-
-            override fun surfaceDestroyed(holder: SurfaceHolder) = onSurface(null, "")
-        })
-    }
+    /** A real second screen; virtual displays (screen casting, recording) don't count. */
+    @SuppressLint("PrivateApi", "BlockedPrivateApi", "DiscouragedPrivateApi")
+    private fun findDisplay(context: Context): Display? =
+        context.getSystemService(DisplayManager::class.java)?.displays?.firstOrNull { display ->
+            val type = runCatching { Display::class.java.getMethod("getType").invoke(display) as Int }.getOrNull()
+            display.displayId != Display.DEFAULT_DISPLAY && (type == DISPLAY_TYPE_BUILT_IN || type == DISPLAY_TYPE_HDMI)
+        }
 }

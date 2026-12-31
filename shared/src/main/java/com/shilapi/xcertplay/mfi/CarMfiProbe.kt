@@ -60,6 +60,8 @@ object CarMfiProbe {
 
         var id: Long? = null
         var certBytes = -1
+        var certificate: ByteArray? = null
+        var verified: Boolean? = null
         var signatureBytes = -1
         var failed: String? = null
 
@@ -92,6 +94,7 @@ object CarMfiProbe {
         }
         step("GetCert") { client.getCertificate() }?.let { cert ->
             certBytes = cert.size
+            certificate = cert
             val sha = MessageDigest.getInstance("SHA-256").digest(cert)
             // Short on purpose: the report redactor replaces any hex run of 24 or more.
             emit("Car MFi chip: cert bytes=${cert.size} sha256=${sha.take(8).joinToString("") { "%02x".format(it) }}...")
@@ -99,7 +102,8 @@ object CarMfiProbe {
         val digest = testDigestFor(id)
         step("CreateSignature") { client.createSignature(digest) }?.let { signature ->
             signatureBytes = signature.size
-            emit("Car MFi chip: signature bytes=${signature.size} digestBytes=${digest.size}")
+            verified = certificate?.let { MfiSignatureCheck.matches(it, digest, signature) }
+            emit("Car MFi chip: signature bytes=${signature.size} digestBytes=${digest.size} matchesCert=${verified ?: "not checked"}")
         }
 
         val version = id?.let { CarMfiAuthenticator.supportedMajor(it) }
@@ -107,7 +111,9 @@ object CarMfiProbe {
             failed != null && id == null -> "unavailable: ${failed}"
             failed != null -> "partly working (id=0x${id?.toString(16)}): $failed"
             version == null -> "id=0x${id?.toString(16)} not supported by this build"
-            else -> "working id=0x${id?.toString(16)} mfi=$version certBytes=$certBytes signatureBytes=$signatureBytes"
+            verified == false -> "id=0x${id?.toString(16)} mfi=$version signed, but the signature does not match its cert"
+            else -> "working id=0x${id?.toString(16)} mfi=$version certBytes=$certBytes signatureBytes=$signatureBytes " +
+                "matchesCert=${verified ?: "not checked"}"
         }
         emit("Car MFi chip: probe result $summary")
     }

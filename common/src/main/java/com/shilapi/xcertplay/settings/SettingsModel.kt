@@ -38,6 +38,7 @@ internal enum class SettingRow(val kind: RowKind, val appliesOnReconnect: Boolea
     OPEN_AFTER_START(RowKind.SWITCH),
     WIFI_HIGH_PERFORMANCE(RowKind.SWITCH, true),
     WIFI_DIRECT_BAND(RowKind.PICKER, true),
+    HOTSPOT_5GHZ(RowKind.SWITCH, true),
     OPEN_CAR_WIFI(RowKind.LINK),
 
     CARPLAY_SIZE(RowKind.PICKER, true),
@@ -56,6 +57,7 @@ internal enum class SettingRow(val kind: RowKind, val appliesOnReconnect: Boolea
     CALLS_OVER_CARPLAY(RowKind.SWITCH, true),
     SHOW_CALLS_TO_CAR(RowKind.SWITCH, true),
     TAG_MUSIC_CARPLAY(RowKind.SWITCH, true),
+    SOUND_AS_CARPLAY(RowKind.SWITCH, true),
     CAR_PHONE_MODE(RowKind.SWITCH, true),
     CAR_ECHO_CANCELLER(RowKind.SWITCH, true),
     CALL_ECHO_TEST(RowKind.ACTION),
@@ -131,6 +133,9 @@ internal object SettingsLayout {
                 SettingRow.WIFI_HIGH_PERFORMANCE,
                 // The band choice only reaches the Wi-Fi Direct group on Android 9 and older.
                 SettingRow.WIFI_DIRECT_BAND.takeIf { env.connection == ConnectionChoice.WIFI_DIRECT && env.sdkInt < 29 },
+                SettingRow.HOTSPOT_5GHZ.takeIf {
+                    env.connection == ConnectionChoice.CAR_HOTSPOT && env.generation == Mg4FirmwareProfile.Generation.SWI165
+                },
                 SettingRow.OPEN_CAR_WIFI,
             )),
         )
@@ -151,6 +156,7 @@ internal object SettingsLayout {
                 // Telecom mirroring and the music source tag copy the stock app's SAIC audio paths.
                 SettingRow.SHOW_CALLS_TO_CAR.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
                 SettingRow.TAG_MUSIC_CARPLAY.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+                SettingRow.SOUND_AS_CARPLAY.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
                 SettingRow.CAR_PHONE_MODE.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
                 // The car's own phone output and microphone, so the head unit cancels call echo (test).
                 SettingRow.CAR_ECHO_CANCELLER.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },

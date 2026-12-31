@@ -25,6 +25,12 @@ class Iap2LinkChannel private constructor(
 ) : AutoCloseable {
     private data class Command(val sessionId: Int, val payload: ByteArray)
 
+    /**
+     * Takes each session-12 payload and returns the reply, if any. Runs on the link thread, so it
+     * must not block. An error in it never ends the link.
+     */
+    @Volatile var fileTransferHandler: ((ByteArray) -> ByteArray?)? = null
+
     private val lock = Object()
     private val commands = ArrayDeque<Command>()
     private var commandBytes = 0
@@ -233,6 +239,18 @@ class Iap2LinkChannel private constructor(
 
                 is Iap2LinkEngine.Event.Session -> {
                     if (event.sessionId != Iap2LinkEngine.FILE_TRANSFER_SESSION_ID) continue
+                    val handler = fileTransferHandler
+                    if (handler != null) {
+                        val reply = try {
+                            handler(event.bytes)
+                        } catch (_: Exception) {
+                            null
+                        }
+                        if (reply != null) {
+                            engine.sendFileTransfer(reply, nowMillis())
+                        }
+                        continue
+                    }
                     val consumer = onArtwork ?: continue
                     val outcome = fileTransfers.accept(event.bytes)
                     outcome.replies.forEach { reply ->

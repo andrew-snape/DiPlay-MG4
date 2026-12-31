@@ -626,7 +626,10 @@ class DiPlayActivity : ComponentActivity() {
         if (page == "home") render()
         lifecycleScope.launch {
             val ready = runInterruptible(Dispatchers.IO) {
-                CarHotspotController.ensureEnabled(applicationContext)
+                CarHotspotController.ensureEnabled(
+                    applicationContext,
+                    fiveGhz = AirPlayPersistence.hotspot5GhzRequest(applicationContext),
+                )
             }
             startingHotspot = false
             val resumeConnection = connectAfterHotspot
@@ -1155,7 +1158,8 @@ class DiPlayActivity : ComponentActivity() {
         appendLine("Head unit: ${Build.MANUFACTURER} ${Build.MODEL}")
         appendLine("Connection: ${if (AirPlayPersistence.loadWirelessEnabled(appContext)) "wireless" else "USB"}")
         if (AirPlayPersistence.loadWirelessHotspotMode(appContext) == WirelessHotspotMode.MANUAL) {
-            appendLine("Car hotspot: enabled=${CarHotspotStatus.isEnabled(appContext) ?: "unknown"}")
+            appendLine("Car hotspot: enabled=${CarHotspotStatus.isEnabled(appContext) ?: "unknown"}; " +
+                "keep on 5 GHz ${if (AirPlayPersistence.loadHotspot5Ghz(appContext)) "on" else "off"}")
         }
         appendLine("Authentication: local experimental beta identity; no remote fallback")
         appendLine("CarPlay setup: ${if (setupError == null) "ready" else "authentication unavailable"}")
@@ -1169,6 +1173,8 @@ class DiPlayActivity : ComponentActivity() {
             appendLine("Car MFi chip: ${com.shilapi.xcertplay.mfi.CarMfiProbe.summary}; " +
                 "setting ${if (AirPlayPersistence.loadUseCarMfiChip(appContext)) "on" else "off"}" +
                 (com.shilapi.xcertplay.mfi.CarMfiState.failure?.let { "; failed this run: $it" } ?: ""))
+            appendLine("Song on the dashboard: ${com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.summary}; " +
+                "setting ${if (AirPlayPersistence.loadClusterSong(appContext)) "on" else "off"}")
         }
         appendLine(
             "Microphone test: siriFormat=${if (AirPlayPersistence.loadSiriMicrophonePcm(appContext)) "PCM" else "Opus"} " +

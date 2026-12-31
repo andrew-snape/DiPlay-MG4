@@ -11,6 +11,19 @@ Ported from [kennyvv/DiPlay-MG4-Plus](https://github.com/kennyvv/DiPlay-MG4-Plus
 - **Car reads.** The cluster page (`IPK_CLUSTER_TAB_BTN_STS`, 1 navigation, 2 media) is read through our own read-only `CarProperties`, SWI165 only, instead of Plus's vendored EVHardware. Nothing from EVHardware, SWI68 detection or the OTA changes was ported.
 - **Car MFi chip probe fixed for the 3.0 chip (not yet tried in the car).** The 0.4.0 car report (2026-11-13) shows this car has an MFi 3.0 chip (`deviceId=0x300`, 608-byte certificate). Id, serial and certificate read fine, but the probe's test signature used a 20-byte digest, which is the 2.0C size. The chip waits for 32 bytes, so `CreateSignature` timed out after 3 s (`IOException: Try again`), and the session's own chip open then failed the same way and fell back to the bundled identity. The probe now sends 32 bytes to a 3.0 chip. Test plan I13 and I14.
 
+# MG4CPlay 0.7.0 (SWI165 fork), 2027-01-01 (pre-release)
+
+Ideas and car facts from MG4Play (Skittle6938/MG4Link), a CarPlay app for other MG4 firmware. The code here is our own. None of it has been tried on SWI165.
+
+- **Call and Siri microphone no longer waits for the network.** Recording and sending now run on separate threads with a short queue between them, so a slow encode or Wi-Fi send can't make Android drop what you say. MG4Play lost about 30% of the voice on an MG4 when both ran on one thread, as ours did. Always on. The microphone log line adds `capturedMs=`, `dropped=` and `queueMax=`.
+- **Muted car microphone is opened for CarPlay.** With Wi-Fi audio, if the car has left Android's microphone muted when a call or Siri starts, it is opened and the mute is put back afterwards. Always on.
+- **Ask for sound as the car's CarPlay (test).** Settings > Sound, off, SWI165 only. Asks the car for sound under the name of its own CarPlay app, which the dashboard and home screen may look for.
+- **Song on the dashboard (test).** Settings > Car, off, SWI165 only. Sends the title, artist, album, album art and position to the car's own CarPlay media service. It probably needs **Tag music as CarPlay (test)** on as well. Album art comes from the iPhone over iAP2 file transfer, which is new.
+- **Apple Maps on the dashboard (test).** Settings > Car, off, SWI165 only. Draws a small live map on the dashboard's navigation page. It only starts if Android lists a second screen, which hasn't been checked on this car; the log says which.
+- **Keep the car hotspot on 5 GHz (test).** Settings > Connection, off, SWI165 only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz, channel 36 to 48. The name and password stay the same, and turning the switch off puts the old settings back. Saved hotspot details that ask for another band or channel are left alone.
+- **Less video delay on H.264.** On Android 9, when the stream says its frames are never reordered, the MediaTek decoder is asked not to hold any back. If the decoder refuses, it starts the old way. HEVC (the default) is unchanged.
+- **Car MFi chip probe checks the signature.** The probe now checks the chip's test signature against its own certificate and logs `matchesCert=`.
+
 # MG4CPlay 0.6.0 (SWI165 fork), 2026-12-22 (pre-release)
 - **Car hotspot.** On supported MG4s, opening the app or tapping Connect in Car hotspot mode starts the saved hotspot and waits up to 12 seconds for Android to report it ready. If startup fails, you can retry or open car settings. Wi-Fi Direct leaves the car hotspot alone. If the firmware hides the hotspot state, opening the app still asks for it once. Needs a car test (A4).
 

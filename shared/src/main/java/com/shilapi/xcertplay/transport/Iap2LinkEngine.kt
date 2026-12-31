@@ -29,7 +29,8 @@ class Iap2LinkEngine(
 
     sealed class Event {
         data class Control(val bytes: ByteArray) : Event()
-        data class Session(val sessionId: Int, val bytes: ByteArray) : Event()
+        open class Session(val sessionId: Int, val bytes: ByteArray) : Event()
+        data class FileTransfer(val bytes: ByteArray) : Session(FILE_TRANSFER_SESSION_ID, bytes)
         data class Writable(val value: Boolean) : Event()
         data class Dead(val reason: String?) : Event()
     }
@@ -261,6 +262,10 @@ class Iap2LinkEngine(
         sendPacket(Packet(0, sessionId, bytes.copyOf()), nowMillis)
     }
 
+    /** Queues one file-transfer payload (session id 12). */
+    fun sendFileTransfer(bytes: ByteArray, nowMillis: Long) =
+        sendSession(FILE_TRANSFER_SESSION_ID, bytes, nowMillis)
+
     private fun parseAvailable(nowMillis: Long): Boolean {
         if (state == State.DEAD) return false
         if (state == State.DETECTING) {
@@ -435,10 +440,10 @@ class Iap2LinkEngine(
         while (outOfOrder.isNotEmpty() && sequenceDistance(outOfOrder.first().sequence, lastReceivedInOrder) == 1) {
             val inOrder = outOfOrder.removeAt(0)
             lastReceivedInOrder = inOrder.sequence
-            if (inOrder.sessionId == CONTROL_SESSION_ID) {
-                enqueueEvent(Event.Control(inOrder.payload))
-            } else {
-                enqueueEvent(Event.Session(inOrder.sessionId, inOrder.payload))
+            when (inOrder.sessionId) {
+                CONTROL_SESSION_ID -> enqueueEvent(Event.Control(inOrder.payload))
+                FILE_TRANSFER_SESSION_ID -> enqueueEvent(Event.FileTransfer(inOrder.payload))
+                else -> enqueueEvent(Event.Session(inOrder.sessionId, inOrder.payload))
             }
         }
 
