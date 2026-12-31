@@ -24,6 +24,9 @@ class Iap2Session private constructor(
 ) : AutoCloseable {
     val isClosed: Boolean get() = channel.isClosed
 
+    /** Handles iAP2 file transfers (album artwork); ignored until this is set. */
+    fun setFileTransferHandler(handler: ((ByteArray) -> ByteArray?)?) = channel.setFileTransferHandler(handler)
+
     fun awaitReady(timeoutMillis: Long): Boolean {
         val ready = channel.awaitReady(timeoutMillis)
         emitTrace("IAP2 READY [$traceContext] ready=$ready")

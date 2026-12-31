@@ -12,15 +12,21 @@ import kotlin.math.min
  * for readiness, queue complete session-10 payloads, receive session-10 payloads, or close this
  * channel.  This class owns and closes [underlying].
  *
- * It deliberately does not parse CSM control messages or implement EA, file transfer, media, UI,
- * or any Lockdown setup.
+ * It deliberately does not parse CSM control messages or implement EA, media, UI, or any Lockdown
+ * setup. File transfers go to [fileTransferHandler]; without one they are ignored.
  */
 class Iap2LinkChannel private constructor(
     private val underlying: BlockingDuplexByteStream,
     private val linkConfig: Iap2LinkConfig,
     private val initiateNegotiation: Boolean,
 ) : AutoCloseable {
-    private data class Command(val control: ByteArray)
+    private data class Command(val payload: ByteArray, val fileTransfer: Boolean = false)
+
+    /**
+     * Takes each session-12 payload and returns the reply, if any. Runs on the link thread, so it
+     * must not block. An error in it never ends the link.
+     */
+    @Volatile var fileTransferHandler: ((ByteArray) -> ByteArray?)? = null
 
     private val lock = Object()
     private val commands = ArrayDeque<Command>()
@@ -180,12 +186,16 @@ class Iap2LinkChannel private constructor(
                     null
                 } else {
                     commands.removeFirst().also {
-                        commandBytes -= it.control.size
+                        commandBytes -= it.payload.size
                         lock.notifyAll()
                     }
                 }
             } ?: return
-            engine.sendControl(command.control, nowMillis())
+            if (command.fileTransfer) {
+                engine.sendFileTransfer(command.payload, nowMillis())
+            } else {
+                engine.sendControl(command.payload, nowMillis())
+            }
             if (isClosing()) return
         }
     }
@@ -224,6 +234,19 @@ class Iap2LinkChannel private constructor(
                     if (overflow) {
                         finish(IOException("iAP2 received-control queue limit exceeded"))
                         return false
+                    }
+                }
+
+                is Iap2LinkEngine.Event.FileTransfer -> {
+                    val reply = try {
+                        fileTransferHandler?.invoke(event.bytes)
+                    } catch (_: Exception) {
+                        null
+                    }
+                    if (reply != null) {
+                        synchronized(lock) {
+                            if (!terminated && !closing) enqueueCommandLocked(reply, fileTransfer = true)
+                        }
                     }
                 }
 
@@ -290,9 +313,9 @@ class Iap2LinkChannel private constructor(
         commands.size < MAX_PENDING_COMMANDS && bytes <= MAX_PENDING_COMMAND_BYTES - commandBytes
 
     /** lock must already be held. */
-    private fun enqueueCommandLocked(bytes: ByteArray): Boolean {
+    private fun enqueueCommandLocked(bytes: ByteArray, fileTransfer: Boolean = false): Boolean {
         if (!hasCommandCapacityLocked(bytes.size)) return false
-        commands += Command(bytes)
+        commands += Command(bytes, fileTransfer)
         commandBytes += bytes.size
         lock.notifyAll()
         return true

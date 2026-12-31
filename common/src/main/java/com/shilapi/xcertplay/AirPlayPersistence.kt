@@ -56,6 +56,10 @@ object AirPlayPersistence {
     private const val KEY_MIC_RECORDING = "microphone_recording"
     private const val KEY_VIDEO_COLOUR_RANGE = "video_colour_range"
     private const val KEY_CLUSTER_DIRECTIONS = "mg4_cluster_directions"
+    private const val KEY_CLUSTER_SONG = "mg4_cluster_song"
+    private const val KEY_CLUSTER_MAP = "mg4_cluster_map"
+    private const val KEY_HOTSPOT_5GHZ = "mg4_hotspot_5ghz"
+    private const val KEY_SOUND_AS_CARPLAY = "mg4_sound_as_carplay"
     private const val KEY_AUDIO_MODE = "audio_mode"
     private const val KEY_ADVANCED_AUDIO_CHANNEL_MAPPING = "advanced_audio_channel_mapping"
     private const val KEY_AUDIO_FOCUS_ENABLED = "audio_focus_enabled"
@@ -210,6 +214,42 @@ object AirPlayPersistence {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_CLUSTER_DIRECTIONS, enabled)
             .apply()
+    }
+
+    // The four SWI165 tests below are off by default and always off on other firmware.
+
+    /** Show CarPlay's song and album art on the dashboard and home screen. */
+    fun loadClusterSong(context: Context): Boolean = loadSwi165Test(context, KEY_CLUSTER_SONG)
+
+    fun saveClusterSong(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_CLUSTER_SONG, enabled)
+
+    /** Show Apple Maps on the dashboard's navigation page. */
+    fun loadClusterMap(context: Context): Boolean = loadSwi165Test(context, KEY_CLUSTER_MAP)
+
+    fun saveClusterMap(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_CLUSTER_MAP, enabled)
+
+    /** Keep the car's hotspot on 5 GHz. Changes the car's Wi-Fi and hotspot settings while on. */
+    fun loadHotspot5Ghz(context: Context): Boolean = loadSwi165Test(context, KEY_HOTSPOT_5GHZ)
+
+    fun saveHotspot5Ghz(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_HOTSPOT_5GHZ, enabled)
+
+    /** What the 5 GHz test needs to know, or null while it is off. */
+    fun hotspot5GhzRequest(context: Context): com.shilapi.xcertplay.network.Car5GhzRequest? =
+        if (!loadHotspot5Ghz(context)) null else com.shilapi.xcertplay.network.Car5GhzRequest(
+            loadManualHotspotBand(context), loadManualHotspotChannel(context),
+        )
+
+    /** Ask the car for sound under the stock CarPlay app's name. */
+    fun loadSoundAsCarPlay(context: Context): Boolean = loadSwi165Test(context, KEY_SOUND_AS_CARPLAY)
+
+    fun saveSoundAsCarPlay(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_SOUND_AS_CARPLAY, enabled)
+
+    private fun loadSwi165Test(context: Context, key: String): Boolean =
+        Mg4FirmwareProfile.detect().generation == Mg4FirmwareProfile.Generation.SWI165 &&
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(key, false)
+
+    private fun saveSwi165Test(context: Context, key: String, enabled: Boolean) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean(key, enabled).apply()
     }
 
     /** 0 from the stream, 1 limited (video) range, 2 full range. */

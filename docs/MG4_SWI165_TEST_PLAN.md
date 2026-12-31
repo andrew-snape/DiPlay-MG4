@@ -151,6 +151,21 @@ Not yet tried in the car. Each step is MG4 only and, unless noted, behind a sett
 | I17 | Microphone (test) on Automatic, **Car microphone processing for Siri (test)** on, reconnect. Fan on medium: ask Siri three things (a message, a place, a song). Repeat one with the switch off | Siri understands at least as well as with it off, with no gaps or cut-off endings | `Microphone test: ... siriCarMic=ok`; `Microphone speechrecognition: started source=car Siri input (VOICE_RECOGNITION, flag 0x100, 24000 Hz)`. Bad signs: `car input gave no audio; switched`, `car Siri input not used (rate=...)` (note the rate) |
 | I18 | **Calls get their own audio focus (test)** on, reconnect. Play music, then make a call, talk 20 s, hang up | Music stops for the call and comes back after; the call is clear; the car's screen and volume treat it as a call | `Microphone test: ... callOwnFocus=on`; during the call `Audio: focus requested channel=CALL gain=2 granted=1 tracks=MEDIA,CALL callOwnFocus=on`; after it `Audio: focus requested channel=MEDIA gain=1`. `granted=0` then `phone focus retry` means the car refused it |
 
+## J. Ideas from MG4Play
+
+Not yet tried in the car. J1 and J2 are always on. The rest are SWI165 tests, off by default: turn one on at a time, reconnect, and note the time. Do J5 and J6 parked.
+
+| # | Step | Pass | Log lines |
+|---|---|---|---|
+| J1 | Make a 2 minute CarPlay call. Count to 50 out loud while the other person checks for gaps. Then ask Siri a long question | No missing or chopped words; Siri hears the whole question | the `Microphone` stats lines: `capturedMs=` keeps up with the call length, `dropped=0`, `queueMax=` small |
+| J2 | Only if a call or Siri was silent before: repeat it | You are heard, and the car's own phone still works afterwards | `Microphone: the car had it muted; opened for CarPlay muted=false`, then `Microphone: car mute put back`. No line means it wasn't muted |
+| J3 | **Ask for sound as the car's CarPlay (test)** on, reconnect. Play music, use Siri, make a call, then switch to radio and back | All sound plays and radio still takes over. Note anything new on the dashboard or home screen. If sound goes missing, turn it off | `SWI165 tests: ... soundAsCarPlay=on`, `Audio: focus requested ... granted=1` |
+| J4 | **Song on the dashboard (test)** on, reconnect, play music with the dashboard on its media page. Repeat with **Tag music as CarPlay (test)** on too. Skip, pause, then end CarPlay | Title, artist, art and progress show and follow changes; wheel next and previous still skip; the song clears at the end. Note which switches it needed | `Cluster media:` lines, and `Song on the dashboard:` near the top of the report |
+| J5 | Parked: **Apple Maps on the dashboard (test)** on, reconnect. Go through each dashboard page, start a route, then select reverse | A small map shows only on the navigation page, covers nothing important, and goes away in reverse and when CarPlay ends | `Cluster map: offered on display=` or `Android has no dashboard display; not offered`, `Cluster map: dashboard page=`, `shown`, `hidden` |
+| J6 | Parked, car Wi-Fi on: **Keep the car hotspot on 5 GHz (test)** on, connect with Car hotspot. Drive a usual route. Then turn the switch off and check the car's Wi-Fi and hotspot settings | The iPhone joins without a new password and there are fewer freezes. Afterwards the car's Wi-Fi is on and the hotspot's old band is back | `Hotspot 5 GHz: before up=`, `car Wi-Fi paused accepted=true off=true`, `saved band=5GHz channel=... result=true` |
+| J7 | Turn **Efficient video (HEVC)** off, reconnect, and scroll quickly in Maps and Music | Picture is clean and touch feels no slower than before. Turn HEVC back on after | `noReorder stream=` and `used=` |
+| J8 | Start MG4CPlay and save a report | The car MFi chip line says whether its signature matches its certificate | `matchesCert=true` |
+
 ## Known risks to check in code before release
 
 | # | Risk | Why | What to check |
