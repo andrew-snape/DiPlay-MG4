@@ -68,12 +68,15 @@ internal class AudioFocusCoordinator(
      * asks (GAIN_TRANSIENT, voice communication, car source 53). Off: music outranks the call.
      */
     private val callOwnFocus: Boolean = false,
+    /** MG4 test: ask for sound under the stock CarPlay app's name (see [Mg4CarPlayAudioIdentity]). */
+    asCarPlayApp: Boolean = false,
 ) {
     private val phoneHook by lazy { Mg4CarPhoneMode.hook(report) }
 
     private data class Entry(val channel: AudioChannel, val attributes: AudioAttributes)
 
-    private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val manager = context?.takeIf { asCarPlayApp }?.let { Mg4CarPlayAudioIdentity.manager(it, report) }
+        ?: context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     // Keys are AudioTracks, or a StockCallAudio.Output for a call on the car's own phone output.
     private val active = LinkedHashMap<Any, Entry>()
     private val callTracks = HashSet<Any>()
@@ -285,8 +288,14 @@ class AndroidMediaSink(
     private val carPhoneMode: Boolean = false,
     /** MG4 test: calls take the car's audio focus ahead of music (see [AudioFocusCoordinator]). */
     private val callOwnFocus: Boolean = false,
+    /** MG4 test: ask for sound under the stock CarPlay app's name. */
+    private val asCarPlayApp: Boolean = false,
+    /** Stream size of the dashboard map (type 111), or null when it isn't offered. */
+    private val clusterVideoSize: Pair<Int, Int>? = null,
 ) : MediaSink, SiriAudioControl {
     private val appContext = context?.applicationContext
+    /** The dashboard map has its own window, so the main surface must not take its stream. */
+    val hasClusterScreen: Boolean get() = clusterVideoSize != null
     // Wi-Fi audio plays music locally, so it needs focus; hybrid leaves focus to the car.
     private val effectiveAudioFocus = audioFocusEnabled || audioMode == AudioMode.CARPLAY_WIFI
 
@@ -301,7 +310,12 @@ class AndroidMediaSink(
         callMode = Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
         carPhoneMode = carPhoneMode && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
         callOwnFocus = callOwnFocus && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
+        asCarPlayApp = asCarPlayApp && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
     )
+    // Only with Wi-Fi audio: otherwise the car's own phone runs calls and its mute is its own business.
+    private val microphoneMute = (appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
+        ?.takeIf { audioMode == AudioMode.CARPLAY_WIFI }
+        ?.let { manager -> MicrophoneMuteGuard({ manager.isMicrophoneMute }, { manager.isMicrophoneMute = it }, onAudioDiagnostic) }
     private val screenStateLock = Any()
     private val activeScreenTypes = mutableSetOf<Int>()
     private val defaultSurface = surface
@@ -423,6 +437,7 @@ class AndroidMediaSink(
             mainHandler.removeCallbacks(checkSiriEnded)
             siriSession.set(true)
         }
+        microphoneMute?.acquire(id)
         val uplink = microphoneUplinks.computeIfAbsent(id) { MicrophoneUplink(config, onAudioDiagnostic) }
         val started = uplink.start()
         onAudioDiagnostic(
@@ -432,11 +447,15 @@ class AndroidMediaSink(
                 "rtpClock=${config.rtpClockRate} tsStep=${config.rtpTimestampStep}" +
                 (config.bitrate?.let { " bitrate=$it" } ?: ""),
         )
-        if (!started) microphoneUplinks.remove(id, uplink)
+        if (!started) {
+            microphoneUplinks.remove(id, uplink)
+            microphoneMute?.release(id)
+        }
     }
 
     override fun onMicrophoneStopped(id: AudioStreamId) {
         microphoneUplinks.remove(id)?.close()
+        microphoneMute?.release(id)
         if (siriMicStreams.remove(id)) scheduleSiriEndCheck()
     }
 
@@ -462,6 +481,7 @@ class AndroidMediaSink(
         if (hadMedia) onMediaAudioChanged(false)
         microphoneUplinks.values.forEach(MicrophoneUplink::close)
         microphoneUplinks.clear()
+        microphoneMute?.releaseAll()
     }
 
     private fun videoDecoder(type: Int): VideoDecoder =
@@ -469,8 +489,8 @@ class AndroidMediaSink(
             VideoDecoder(
                 type,
                 surfaces[type] ?: defaultSurface,
-                videoWidth,
-                videoHeight,
+                clusterVideoSize?.first?.takeIf { type == STREAM_TYPE_CLUSTER } ?: videoWidth,
+                clusterVideoSize?.second?.takeIf { type == STREAM_TYPE_CLUSTER } ?: videoHeight,
                 preferSoftwareHevcDecoder,
                 videoColorRange,
                 requestKeyFrame = { requestVideoRecovery(type) },
@@ -535,6 +555,8 @@ class AndroidMediaSink(
     }
 
     companion object {
+        private const val STREAM_TYPE_CLUSTER = 111
+
         /** Only hybrid mode discards music; the car plays it over Bluetooth instead. */
         internal fun shouldDropMedia(audioMode: AudioMode, audioType: String?): Boolean =
             audioMode == AudioMode.HYBRID_BLUETOOTH && audioType == "media"
@@ -653,14 +675,20 @@ private class VideoDecoder(
         }
         // Some vendor decoders (e.g. MediaTek c2.mtk.avc.decoder) reject the tuned
         // parameters with BAD_VALUE. Fall back to a minimal format, then to software.
-        val attempts = listOf(
+        val noReorder = codec == VideoCodec.H264 && Build.VERSION.SDK_INT < Build.VERSION_CODES.R &&
+            AvcReorder.provesNone(MediaCodecSupport.avcParameterSets(codecData).first)
+        val attempts = listOfNotNull(
+            DecoderAttempt(codecName = null, tuned = true, noReorder = true).takeIf { noReorder },
             DecoderAttempt(codecName = null, tuned = true),
             DecoderAttempt(codecName = null, tuned = false),
         ) + softwareDecoderName(mime)?.let { listOf(DecoderAttempt(it, tuned = false)) }.orEmpty()
         var next: MediaCodec? = null
         for (attempt in attempts) {
             next = tryConfigure(mime, csd, surface, attempt)
-            if (next != null) break
+            if (next != null) {
+                if (codec == VideoCodec.H264) report("noReorder stream=$noReorder used=${attempt.noReorder}")
+                break
+            }
         }
         if (next == null) {
             report("decoder configuration failed mime=$mime size=${width}x$height")
@@ -683,15 +711,16 @@ private class VideoDecoder(
         }
     }
 
-    private data class DecoderAttempt(val codecName: String?, val tuned: Boolean)
+    private data class DecoderAttempt(val codecName: String?, val tuned: Boolean, val noReorder: Boolean = false)
 
-    private fun buildFormat(mime: String, csd: List<ByteArray>, tuned: Boolean): MediaFormat =
+    private fun buildFormat(mime: String, csd: List<ByteArray>, tuned: Boolean, noReorder: Boolean): MediaFormat =
         MediaFormat.createVideoFormat(mime, width, height).apply {
             if (tuned) {
                 setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, MAX_INPUT_SIZE)
                 setInteger(MediaFormat.KEY_PRIORITY, 0)
             }
             csd.forEachIndexed { index, bytes -> setByteBuffer("csd-$index", ByteBuffer.wrap(bytes)) }
+            if (noReorder) setInteger(KEY_MTK_NO_REORDER, 1)
             // Test for washed-out whites on SWI165: tell the decoder (and the display plane it
             // tags) which colour range the picture uses instead of leaving it to the stream.
             if (videoColorRange != 0) {
@@ -709,9 +738,14 @@ private class VideoDecoder(
     ): MediaCodec? {
         var candidate: MediaCodec? = null
         return try {
-            val format = buildFormat(mime, csd, attempt.tuned)
             val codec = attempt.codecName?.let { MediaCodec.createByCodecName(it) } ?: createDecoder(mime)
             candidate = codec
+            // The key means something only to MediaTek's own decoder.
+            if (attempt.noReorder && !codec.name.startsWith(MTK_DECODER_PREFIX)) {
+                codec.release()
+                return null
+            }
+            val format = buildFormat(mime, csd, attempt.tuned, attempt.noReorder)
             if (attempt.tuned && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
                 codec.codecInfo.getCapabilitiesForType(mime).isFeatureSupported("low-latency")) {
                 format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
@@ -897,6 +931,8 @@ private class VideoDecoder(
     private companion object {
         const val TAG = "xcertplay-usb"
         const val MAX_INPUT_SIZE = 8 * 1024 * 1024
+        const val MTK_DECODER_PREFIX = "OMX.MTK.VIDEO.DECODER"
+        const val KEY_MTK_NO_REORDER = "enableDecNoReorder"
         const val INPUT_TIMEOUT_US = 10_000L
         const val MAX_FRAME_AGE_NS = 250_000_000L
         val START_CODE = byteArrayOf(0x00, 0x00, 0x00, 0x01)

@@ -162,6 +162,10 @@ class CarPlayController(
     private val releaseHandsFree: Boolean = false,
     /** MG4 SWI165: send CarPlay turn-by-turn to the instrument cluster's navigation slot. */
     private val clusterDirections: Boolean = false,
+    /** MG4 SWI165 test: show CarPlay's song and album art on the dashboard and home screen. */
+    private val clusterMedia: Boolean = false,
+    /** MG4 SWI165 test: keep the car's hotspot on 5 GHz; null leaves its settings alone. */
+    private val fiveGhzHotspot: com.shilapi.xcertplay.network.Car5GhzRequest? = null,
     /** MG4 SWI165 test: authenticate with the car's own MFi chip; falls back to the bundled identity. */
     private val useCarMfiChip: Boolean = false,
 ) : Closeable {
@@ -280,6 +284,7 @@ class CarPlayController(
         override fun onSessionActive(session: AirPlaySession) {
             if (activeSession !== session) {
                 if (clusterDirections) com.shilapi.xcertplay.vehicle.Mg4ClusterNavigation.start(appContext) { debugLog(it) }
+                if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.start(appContext) { debugLog(it) }
                 // The gear may have changed since /info.
                 if (videoListener != null) session.setVideoPlaybackAllowed(VideoInCar.allowed)
             }
@@ -304,6 +309,7 @@ class CarPlayController(
                     wirelessPerformanceLock.close()
                 }
                 if (clusterDirections) com.shilapi.xcertplay.vehicle.Mg4ClusterNavigation.stop(appContext)
+                if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.stop()
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) { playbackStatus.clear() }?.let { playing -> playbackListener?.invoke(playing) }
                 callTracker.clear().forEach { change -> callListener?.invoke(change) }
@@ -522,6 +528,7 @@ class CarPlayController(
         stopWatchingHandsFree()
         reconnectHandsFree()
         if (clusterDirections) com.shilapi.xcertplay.vehicle.Mg4ClusterNavigation.stop(appContext)
+        if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.stop()
         closeReceivers()
         availabilityPollGeneration.incrementAndGet()
         wirelessGeneration.incrementAndGet()
@@ -577,9 +584,26 @@ class CarPlayController(
         }
     }
 
+    /** Counts the iPhone's dashboard map streams; 0 while there is none. */
+    val clusterStream: Int get() = activeSession?.clusterStream ?: 0
+
+    /** Asks the iPhone to draw the dashboard map, or to stop. A network write: not on the main thread. */
+    fun setClusterMapShown(shown: Boolean): Boolean =
+        runCatching { activeSession?.setClusterUiShown(shown) }.getOrNull() ?: false
+
+    /** Album art comes over iAP2 file transfer. Each link has its own transfers. */
+    private fun receiveArtwork(session: Iap2Session) {
+        if (!clusterMedia) return
+        val receiver = com.shilapi.xcertplay.transport.Iap2FileReceiver { id, bytes ->
+            com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.onArtwork(id, bytes)
+        }
+        session.setFileTransferHandler(receiver::accept)
+    }
+
     // Route guidance goes to the MG4 cluster; playback status to the host.
     private fun onRouteFrame(frame: com.shilapi.xcertplay.iap2.wire.Iap2Frame) {
         if (clusterDirections) com.shilapi.xcertplay.vehicle.Mg4ClusterNavigation.onFrame(frame)
+        if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.onFrame(frame)
         synchronized(playbackStatus) { playbackStatus.accept(frame) }?.let { playing -> playbackListener?.invoke(playing) }
         callTracker.accept(frame)?.let { change -> callListener?.invoke(change) }
     }
@@ -1154,6 +1178,7 @@ class CarPlayController(
                 traceContext = "wireless-rfcomm",
                 onTrace = ::debugLog,
             ).also { csm = it }
+            receiveArtwork(channel)
             debugLog("wireless iAP2 CSM channel opened over RFCOMM")
             if (isStaleWirelessRun(generation)) {
                 closeWirelessStack()
@@ -1263,6 +1288,7 @@ class CarPlayController(
             return false
         }
         wirelessTunnelChannel = channel
+        receiveArtwork(channel)
         val generation = wirelessGeneration.get()
         debugLog("wireless iAP2 tunnel control starting")
         return try {
@@ -1833,6 +1859,7 @@ class CarPlayController(
                 onTrace = ::debugLog,
             )
             this.csm = csm
+            receiveArtwork(csm)
             debugLog("wired iAP2 CSM channel opened")
 
             val ncmHostMac = ncm.hostMac ?: config.hostMac
@@ -1913,7 +1940,12 @@ class CarPlayController(
         if (hotspotMode == WirelessHotspotMode.MANUAL) {
             // Session restarts can bypass the launcher after the car switches off an idle AP.
             val enabled = if (isMg4) {
-                CarHotspotController.ensureEnabled(appContext) { isStaleWirelessRun(generation) }
+                CarHotspotController.ensureEnabled(
+                    appContext,
+                    cancelled = { isStaleWirelessRun(generation) },
+                    fiveGhz = fiveGhzHotspot,
+                    log = ::debugLog,
+                )
             } else {
                 CarHotspotStatus.isEnabled(appContext)
             }

@@ -40,6 +40,21 @@ object VehicleIntegration {
         Mg4Vehicle.reportLog = log ?: {}
     }
 
+    /**
+     * The page the dashboard shows (1 navigation, 2 media), or null when the car doesn't say. The
+     * property is from MG4Play (Skittle6938/MG4Link); not checked on SWI165.
+     */
+    fun clusterPage(context: Context): Int? {
+        if (!Mg4Firmware.supported()) return null
+        CarProperties.connect(context.applicationContext)
+        return CarProperties.int(PROP_CLUSTER_PAGE) ?: CarProperties.int(PROP_CLUSTER_PAGE, area = 0)
+    }
+
+    /** Gear code: 1 P, 2 R, 3 N, 4 D; null when unreadable. */
+    fun rawGear(context: Context): Int? = if (isMg4(context)) Mg4CarSignals.rawGear() else null
+
+    private const val PROP_CLUSTER_PAGE = 0x21407b18
+
     fun parked(context: Context): Boolean? = if (isMg4(context)) Mg4Vehicle.parked(context) else null
 
     /**

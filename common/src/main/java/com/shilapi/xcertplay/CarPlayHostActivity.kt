@@ -2730,6 +2730,7 @@ class CarPlayHostActivity : ComponentActivity() {
             // its UI is idle. Advertise and listen on a separate port for the DiPlay session.
             port = 7001,
             main = display,
+            cluster = Mg4ClusterMap.displayConfig(this) { appendLog(it) },
             rightHandDrive = rightHandDrive,
             hevc = hevcEnabled,
             microphone = microphoneAvailable,
@@ -2917,6 +2918,7 @@ class CarPlayHostActivity : ComponentActivity() {
         videoWidth: Int,
         videoHeight: Int,
         controllerGeneration: Int,
+        clusterVideoSize: Pair<Int, Int>?,
     ): AndroidMediaSink {
         // Capture this session's log: late decoder shutdown must not write into a new session.
         val diagnosticLog = sessionLog
@@ -2949,6 +2951,8 @@ class CarPlayHostActivity : ComponentActivity() {
             tagMediaAsCarPlay = AirPlayPersistence.loadTagMusicAsCarPlay(this),
             carPhoneMode = AirPlayPersistence.loadCarPhoneMode(this),
             callOwnFocus = AirPlayPersistence.loadCallOwnFocus(this),
+            asCarPlayApp = AirPlayPersistence.loadSoundAsCarPlay(this),
+            clusterVideoSize = clusterVideoSize,
         )
     }
 
@@ -3140,6 +3144,7 @@ class CarPlayHostActivity : ComponentActivity() {
             videoWidth = airPlayConfig.main.widthPixels,
             videoHeight = airPlayConfig.main.heightPixels,
             controllerGeneration = controllerGeneration,
+            clusterVideoSize = airPlayConfig.cluster?.let { it.widthPixels to it.heightPixels },
         )
         sink = renderer
         currentSurface?.let(::attachSurface)
@@ -3194,6 +3199,8 @@ class CarPlayHostActivity : ComponentActivity() {
                 AirPlayPersistence.loadCallsOverCarPlayOnly(this),
             clusterDirections = Mg4FirmwareProfile.detect().generation == Mg4FirmwareProfile.Generation.SWI165 &&
                 AirPlayPersistence.loadClusterDirections(this),
+            clusterMedia = AirPlayPersistence.loadClusterSong(this),
+            fiveGhzHotspot = AirPlayPersistence.hotspot5GhzRequest(this),
             useCarMfiChip = AirPlayPersistence.loadUseCarMfiChip(this),
         )
         controller = next
@@ -3205,7 +3212,14 @@ class CarPlayHostActivity : ComponentActivity() {
             callsOnCarPlay = sessionAudioMode == AudioMode.CARPLAY_WIFI && AirPlayPersistence.loadCallsOverCarPlayOnly(this),
             siriAudio = renderer,
         ) { appendLog(it) }
+        appendLog(
+            "SWI165 tests: song=${if (AirPlayPersistence.loadClusterSong(this)) "on" else "off"} " +
+                "map=${if (AirPlayPersistence.loadClusterMap(this)) "on" else "off"} " +
+                "hotspot5GHz=${if (AirPlayPersistence.loadHotspot5Ghz(this)) "on" else "off"} " +
+                "soundAsCarPlay=${if (AirPlayPersistence.loadSoundAsCarPlay(this)) "on" else "off"}",
+        )
         Mg4CarIntegration.attach(this, next, renderer) { appendLog(it) }
+        Mg4ClusterMap.attach(this, next, renderer) { appendLog(it) }
         if (airPlayConfig.videoInCar) CarPlayVideo.attach(this, next)
         CarPlayBackgroundSession.store(next, renderer, size.width, size.height, this) { completion ->
             runOnUiThread {
@@ -3488,6 +3502,7 @@ class CarPlayHostActivity : ComponentActivity() {
         val oldSink = sink
         CarPlayMediaKeys.detach(oldController)
         Mg4CarIntegration.detach(oldController)
+        Mg4ClusterMap.detach(oldController)
         CarPlayBackgroundSession.clear(oldController, keepOwner = true)
         controller = null
         sink = null
@@ -3565,6 +3580,7 @@ class CarPlayHostActivity : ComponentActivity() {
         val oldSink = sink
         CarPlayMediaKeys.detach(oldController)
         Mg4CarIntegration.detach(oldController)
+        Mg4ClusterMap.detach(oldController)
         CarPlayBackgroundSession.clear(oldController)
         controller = null
         sink = null
@@ -3587,7 +3603,7 @@ class CarPlayHostActivity : ComponentActivity() {
 
     private fun attachSurface(surface: Surface) {
         sink?.setSurface(SCREEN_TYPE_MAIN, surface)
-        sink?.setSurface(SCREEN_TYPE_ALT, surface)
+        if (sink?.hasClusterScreen != true) sink?.setSurface(SCREEN_TYPE_ALT, surface)
     }
 
     private fun onHostTouch(view: View, event: MotionEvent): Boolean {
@@ -3667,6 +3683,8 @@ class CarPlayHostActivity : ComponentActivity() {
     private fun onScreenStreamStateChanged(generation: Int, type: Int, active: Boolean) {
         runOnUiThread {
             if (shuttingDown.get() || generation != restartGeneration) return@runOnUiThread
+            // The dashboard map says nothing about the picture on this screen.
+            if (type == SCREEN_TYPE_ALT && sink?.hasClusterScreen == true) return@runOnUiThread
             if (active) {
                 activeScreenStreamTypes.add(type)
             } else {

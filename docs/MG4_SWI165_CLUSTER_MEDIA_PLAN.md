@@ -2,8 +2,13 @@
 
 Background: [MG4_SWI165_CLUSTER_MEDIA_NOTES.md](MG4_SWI165_CLUSTER_MEDIA_NOTES.md). The
 cluster shows a CarPlay song only when the car's audio source is **50** and the stock
-`com.allgo.remoteui.mediabrowserservice` media session carries the song. DiPlay does
-neither yet. Nothing here has been tried in the car.
+`com.allgo.remoteui.mediabrowserservice` media session carries the song. DiPlay has
+both as separate test switches. Nothing here has been tried in the car.
+
+**Status:** steps 1 to 4 are built. Step 0's interface details came from MG4Play
+(Skittle6938/MG4Link) instead of a car report, so `SystemAppCodeExport` stays until test plan J4
+shows they are right on SWI165. The song and the source-50 tag are two switches, not one, so
+each can be tried alone.
 
 ## 0. Read the stock media browser's code (blocker)
 

@@ -59,6 +59,8 @@ Settings is two panes, like iPad Settings: categories on the left, the chosen on
 | Call echo | Test build (0.4.0): software echo suppression on calls. Unreleased: **Car echo canceller for calls (test)** uses the car's own phone audio path so the head unit cancels echo (worked in an SWI68 car in kennyvv's fork; not yet tried on SWI165) |
 | Car MFi chip | Test build (0.4.0): read-only probe of the car's MFi chip, plus an optional switch to sign with it. The car has an MFi 3.0 chip, and the probe's signature test is fixed for it in `main` (unreleased). Not yet tried in the car |
 | Stock app ports | Test build (0.4.0): Telecom call mirroring, car phone mode, music source tag, screen size, narrow-band calls and more. Not yet tried in the car |
+| Call and Siri microphone | Unreleased: recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
+| Song and map on the dashboard, 5 GHz hotspot | Unreleased: optional tests, off by default. Not yet tried in the car |
 | Dark mode | Follows the car's own day/night, which switches with the headlights. Confirmed in the car (2026-11-03): headlights on turned the car, Android and CarPlay dark. Dark mode at sunset is an option (mg4.92: off by default) |
 
 The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).
@@ -112,6 +114,10 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | Video while parked | Car > Driving | Off. Lets iOS 27 video apps play on the car screen, only while the car reads gear P. DRM video such as Apple TV+ won't play. |
 | Dark mode at sunset | Car > Appearance | Off (mg4.92). Off follows the car's day/night, which changes with the headlights. On uses sunset and sunrise at the car's position. |
 | Car battery on iPhone, Directions on the dashboard (test) | Car | As before. |
+| Song on the dashboard (test) | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service. Probably needs **Tag music as CarPlay (test)** too. Not yet tried in the car. |
+| Apple Maps on the dashboard (test) | Car | Off. Draws a small live map on the dashboard's navigation page, if the car lets apps draw there. Try it parked first. Not yet tried in the car. |
+| Keep the car hotspot on 5 GHz (test) | Connection | Off. Shown for Car hotspot only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz; turning it off puts both back, so do that before removing the app. Not yet tried in the car. |
+| Ask for sound as the car's CarPlay (test) | Sound | Off. Asks the car for sound under the name of its own CarPlay app. Not yet tried in the car. |
 | Diagnostics, updates, permissions | General, Help, About | Settings changes are listed in the diagnostic report. |
 
 Hidden on MG4 because the firmware profile sets them: audio focus, advanced audio channel mapping, and the music audio channel.
@@ -247,6 +253,10 @@ included in `docs/licenses`. Preserve those notices when distributing modificati
 The car echo canceller for calls (`libmg4_call_audio`, `StockCallAudio`, Test call echo) is
 ported from [kennyvv/DiPlay-MG4-Plus](https://github.com/kennyvv/DiPlay-MG4-Plus) by
 [@kennyvv](https://github.com/kennyvv).
+
+The dashboard song and map details, the 5 GHz hotspot approach, the separate microphone sender
+and the CarPlay-named sound request follow findings published by [MG4Play](https://github.com/Skittle6938/MG4Link)
+(AGPL-3.0). The code here was written separately.
 
 The Android 9 call microphone uses [Concentus](https://github.com/lostromb/concentus)
 (BSD-3-Clause), a pure-Java Opus encoder.

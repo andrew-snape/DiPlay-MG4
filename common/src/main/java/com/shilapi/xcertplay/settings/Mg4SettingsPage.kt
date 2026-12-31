@@ -18,6 +18,7 @@ import com.shilapi.xcertplay.host.R
 import com.shilapi.xcertplay.localizedLabel
 import com.shilapi.xcertplay.media.AudioMode
 import com.shilapi.xcertplay.media.MediaAudioBuffer
+import com.shilapi.xcertplay.network.Car5GhzHotspot
 import com.shilapi.xcertplay.orchestration.ManualHotspotBand
 import com.shilapi.xcertplay.orchestration.ManualHotspotValidation
 import com.shilapi.xcertplay.orchestration.WirelessHotspotMode
@@ -359,6 +360,9 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
             "wifi" -> {
                 add(R.string.wifi_high_performance_description)
                 if (env.connection == ConnectionChoice.WIFI_DIRECT && env.sdkInt < 29) add(R.string.wifi_direct_band_desc)
+                if (env.connection == ConnectionChoice.CAR_HOTSPOT && env.generation == Mg4FirmwareProfile.Generation.SWI165) {
+                    add(R.string.mg4_hotspot_5ghz_description)
+                }
             }
             "screen" -> {
                 add(R.string.settings_footer_screen)
@@ -373,6 +377,7 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
                 add(R.string.calls_over_carplay_only_description)
                 if (env.generation == Mg4FirmwareProfile.Generation.SWI165) {
                     add(R.string.settings_footer_car_tests)
+                    add(R.string.mg4_sound_as_carplay_description)
                     add(R.string.settings_footer_car_echo_canceller)
                     add(R.string.settings_footer_call_own_focus)
                     add(R.string.settings_footer_narrow_band)
@@ -384,7 +389,11 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
                 if (env.generation == Mg4FirmwareProfile.Generation.SWI165) add(R.string.settings_footer_siri_car_mic)
             }
             "navigation" -> add(R.string.contrib_audio_home_nav_channel_note)
-            "cluster" -> add(R.string.mg4_cluster_directions_description)
+            "cluster" -> {
+                add(R.string.mg4_cluster_directions_description)
+                add(R.string.mg4_cluster_song_description)
+                add(R.string.mg4_cluster_map_description)
+            }
             "location" -> add(R.string.sends_precise_android_location_as_carplay_gps_data_when_th)
             "parked" -> add(R.string.settings_footer_video_while_parked)
             "appearance" -> add(R.string.mg4_sunset_dark_mode_description)
@@ -445,6 +454,10 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
         SettingRow.MIC_RECORDING -> R.string.microphone_recording
         SettingRow.NAVIGATION_CHANNEL -> R.string.contrib_audio_home_nav_channel_label
         SettingRow.CLUSTER_DIRECTIONS -> R.string.mg4_cluster_directions
+        SettingRow.CLUSTER_SONG -> R.string.mg4_cluster_song
+        SettingRow.CLUSTER_MAP -> R.string.mg4_cluster_map
+        SettingRow.HOTSPOT_5GHZ -> R.string.mg4_hotspot_5ghz
+        SettingRow.SOUND_AS_CARPLAY -> R.string.mg4_sound_as_carplay
         SettingRow.CAR_MFI_CHIP -> R.string.use_car_mfi_chip
         SettingRow.SEND_LOCATION -> R.string.settings_send_location
         SettingRow.VIDEO_WHILE_PARKED -> R.string.mg4_video_while_parked
@@ -576,6 +589,16 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
                     AirPlayPersistence.saveUseCarMfiChip(activity, it)
                 }
                 SettingRow.CLUSTER_DIRECTIONS -> switch(AirPlayPersistence.loadClusterDirections(activity)) { AirPlayPersistence.saveClusterDirections(activity, it) }
+                SettingRow.CLUSTER_SONG -> switch(AirPlayPersistence.loadClusterSong(activity)) { AirPlayPersistence.saveClusterSong(activity, it) }
+                SettingRow.CLUSTER_MAP -> switch(AirPlayPersistence.loadClusterMap(activity)) { AirPlayPersistence.saveClusterMap(activity, it) }
+                SettingRow.SOUND_AS_CARPLAY -> switch(AirPlayPersistence.loadSoundAsCarPlay(activity)) { AirPlayPersistence.saveSoundAsCarPlay(activity, it) }
+                SettingRow.HOTSPOT_5GHZ -> switch(AirPlayPersistence.loadHotspot5Ghz(activity)) { on ->
+                    AirPlayPersistence.saveHotspot5Ghz(activity, on)
+                    if (!on) {
+                        val app = activity.applicationContext
+                        Thread({ Car5GhzHotspot.restore(app) { android.util.Log.i("xcertplay-hotspot", it) } }, "hotspot-restore").start()
+                    }
+                }
                 SettingRow.SEND_LOCATION -> switch(AirPlayPersistence.loadLocationReportingEnabled(activity)) { host.setLocationReporting(it) }
                 SettingRow.VIDEO_WHILE_PARKED -> switch(VehicleSettings.videoWhileParked(activity)) { VehicleSettings.setVideoWhileParked(activity, it) }
                 SettingRow.SUNSET_DARK_MODE -> switch(AirPlayPersistence.loadSunsetDarkMode(activity)) { AirPlayPersistence.saveSunsetDarkMode(activity, it) }
