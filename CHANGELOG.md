@@ -1,5 +1,7 @@
 # Unreleased
 
+# MG4CPlay 0.8.0 (SWI165 fork), 2027-01-02
+
 - **Works with the SnapeOS home screen, if you have it.** SnapeOS 0.8.11 and newer can show on its CarPlay card whether CarPlay is connected, the next turn and the song, with play, pause, skip and a Reconnect button. It can also show a small Apple Maps (test), set in SnapeOS and off by default. The map starts at the iPhone's next connection, and only when **Apple Maps on the dashboard** isn't using the iPhone's second picture. Only SnapeOS signed with the same key is answered. Without SnapeOS nothing starts and nothing changes. Not yet tried in the car.
 
 # MG4CPlay 0.7.1 (SWI165 fork), 2027-01-02
