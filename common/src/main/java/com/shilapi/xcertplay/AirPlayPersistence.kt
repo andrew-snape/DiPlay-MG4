@@ -59,7 +59,6 @@ object AirPlayPersistence {
     private const val KEY_CLUSTER_SONG = "mg4_cluster_song"
     private const val KEY_CLUSTER_MAP = "mg4_cluster_map"
     private const val KEY_HOTSPOT_5GHZ = "mg4_hotspot_5ghz"
-    private const val KEY_SOUND_AS_CARPLAY = "mg4_sound_as_carplay"
     private const val KEY_AUDIO_MODE = "audio_mode"
     private const val KEY_ADVANCED_AUDIO_CHANNEL_MAPPING = "advanced_audio_channel_mapping"
     private const val KEY_AUDIO_FOCUS_ENABLED = "audio_focus_enabled"
@@ -238,11 +237,6 @@ object AirPlayPersistence {
         if (!loadHotspot5Ghz(context)) null else com.shilapi.xcertplay.network.Car5GhzRequest(
             loadManualHotspotBand(context), loadManualHotspotChannel(context),
         )
-
-    /** Ask the car for sound under the stock CarPlay app's name. */
-    fun loadSoundAsCarPlay(context: Context): Boolean = loadSwi165Test(context, KEY_SOUND_AS_CARPLAY)
-
-    fun saveSoundAsCarPlay(context: Context, enabled: Boolean) = saveSwi165Test(context, KEY_SOUND_AS_CARPLAY, enabled)
 
     private fun loadSwi165Test(context: Context, key: String): Boolean =
         Mg4FirmwareProfile.detect().generation == Mg4FirmwareProfile.Generation.SWI165 &&

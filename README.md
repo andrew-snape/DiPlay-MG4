@@ -5,7 +5,7 @@ Wireless CarPlay for the MG4 head unit. This is a personal fork of
 for an Australian **MG4 on SWI165 firmware** (`SWI165-29176-1100R11`, Android 9,
 AUTUS SAIC MT2712, 1920x720 panel). Upstream is tested on SWI69.
 
-Current build: **0.7.0** (pre-release: its call microphone, dashboard and hotspot changes are not yet tried in the car). Car-test builds install as
+Current build: **0.7.1** (pre-release, not yet tried in the car. On 0.7.0 the song on the dashboard, 5 GHz hotspot and call microphone worked in one SWI165 car). Car-test builds install as
 `com.shihab.diplay.hudtest`, alongside any upstream `com.shihab.diplay` install.
 Run one at a time. The version has no test suffix from 0.3.2 on.
 
@@ -56,11 +56,11 @@ Settings is two panes, like iPad Settings: categories on the left, the chosen on
 | USB CarPlay | Removed in mg4.96. The car's own wired CarPlay holds the iPhone, so MG4CPlay cannot claim it. Use the car's built-in CarPlay for a cable |
 | Wi-Fi high performance | Test build (mg4.91): keeps the car's Wi-Fi out of power saving during CarPlay (from xcertplay 1.4.1). Being tested against the 160 s freezes |
 | Video while parked | Built in (upstream feature, gated on the MG4's gear P). Not yet tested in the car |
-| Call echo | Test build (0.4.0): software echo suppression on calls. Unreleased: **Car echo canceller for calls (test)** uses the car's own phone audio path so the head unit cancels echo (worked in an SWI68 car in kennyvv's fork; not yet tried on SWI165) |
-| Car MFi chip | Test build (0.4.0): read-only probe of the car's MFi chip, plus an optional switch to sign with it. The car has an MFi 3.0 chip, and the probe's signature test is fixed for it in `main` (unreleased). Not yet tried in the car |
-| Stock app ports | Test build (0.4.0): Telecom call mirroring, car phone mode, music source tag, screen size, narrow-band calls and more. Not yet tried in the car |
+| Call echo | Test build (0.4.0): software echo suppression on calls. Unreleased: **Car echo canceller for calls (test)** uses the car's own phone audio path so the head unit cancels echo (worked in an SWI68 car in kennyvv's fork, and on one outgoing call on SWI165) |
+| Car MFi chip | Worked in the car on 0.7.0: CarPlay connected with the car's own MFi 3.0 chip signing. Optional, off by default |
+| Stock app ports | Calls shown to the car (Telecom) and the music source tag worked in the car on 0.7.0. Car phone mode, screen size and narrow-band calls are not yet tried |
 | Call and Siri microphone | Test build (0.7.0): recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
-| Song and map on the dashboard, 5 GHz hotspot | Test build (0.7.0): optional tests, off by default. Not yet tried in the car |
+| Song and map on the dashboard, 5 GHz hotspot | Song and 5 GHz hotspot worked in the car on 0.7.0. The map did not show: the car didn't say which dashboard page was open. A second way to ask is not yet tried. All optional, off by default |
 | Dark mode | Follows the car's own day/night, which switches with the headlights. Confirmed in the car (2026-11-03): headlights on turned the car, Android and CarPlay dark. Dark mode at sunset is an option (mg4.92: off by default) |
 
 The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).
@@ -81,7 +81,7 @@ The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).
 | Charging | Apple Maps' "charging" comes from the car's charging status (1 AC, 10 DC) (mg4.90). Plugged in but stopped or finished is not charging. |
 | Dark mode | Follows the car's day/night (`screen_day_night_mode`), which Android's night mode tracks and which switches with the headlights (found by the mg4.90 probe, 2026-11-03). Optional sunset mode (mg4.90). |
 | Build fixes | Replaces upstream calls to Bluetooth functions that were never published, so the tree compiles. The build script finds the Android SDK and writes the APK to `dist/`. |
-| Stock app behaviour | Not yet tried in the car: Telecom mirroring of calls, car phone mode, music source tag, vendor call listener, 200 ms phone focus retry, display report log, and the mute key silencing Siri. See the Sound settings and test plan section I. |
+| Stock app behaviour | Not yet tried in the car: car phone mode, vendor call listener, 200 ms phone focus retry, display report log, and the mute key silencing Siri. See the Sound settings and test plan section I. |
 | Diagnostics | Reports record the firmware profile, video renderer, audio mode, car audio source, microphone source and every wheel key. |
 
 ## Settings
@@ -101,23 +101,23 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | CarPlay audio over Wi-Fi, Calls over CarPlay only | Sound | On, on. Off uses the car's Bluetooth Music; calls-only disconnects the car's hands-free while CarPlay runs. A saved choice still wins. |
 | Music buffer | Sound | 750 ms. Try 1000 ms if music skips on a weak Wi-Fi link. 2000 ms (mg4.96) rides out a short dropout and adds about a second of music delay. |
 | Echo suppression on calls | Sound | On (not yet tried in the car). The head unit has no echo canceller, so DiPlay turns the call microphone down while it only hears the other person's own voice coming back from the speakers. |
-| Microphone (test) | Sound | Automatic uses the plain microphone for calls and voice recognition for Siri, the same as Stock. Plain microphone for both or call processing can be chosen to compare. |
-| Car echo canceller for calls (test) | Sound | Off (not yet tried on SWI165). Calls play on the car's own phone output and record from its phone microphone, as the car's own CarPlay does, so the car removes the echo. Falls back to the normal path if that doesn't work. **Test call echo** compares both paths without a call. |
-| Calls get their own audio focus (test) | Sound | Off (not yet tried on SWI165). A call asks the car for audio ahead of music for the whole call, as the car's own CarPlay does. |
-| Car microphone processing for Siri (test) | Sound | Off (not yet tried on SWI165). Siri records through the car's own Siri microphone path and noise reduction. Falls back to the normal microphone. |
-| Show calls to the car (test), Car phone mode for calls (test), Tag music as CarPlay (test) | Sound | Off, off, off. Copy the stock CarPlay app: mirror calls into the car's Telecom, tell the car's audio policy a CarPlay call is on, mark music as the car's CarPlay source. Not yet tried in the car. |
+| Microphone (test) | Help > Tests | Automatic uses the plain microphone for calls and voice recognition for Siri, the same as Stock. Plain microphone for both or call processing can be chosen to compare. |
+| Car echo canceller for calls | Sound | Off. Worked on one outgoing call in an SWI165 car on 0.7.0. Calls play on the car's own phone output and record from its phone microphone, as the car's own CarPlay does, so the car removes the echo. Falls back to the normal path if that doesn't work. **Test call echo** compares both paths without a call. |
+| Calls get their own audio focus (test) | Help > Tests | Off (not yet tried on SWI165). A call asks the car for audio ahead of music for the whole call, as the car's own CarPlay does. |
+| Car microphone processing for Siri (test) | Help > Tests | Off (not yet tried on SWI165). Siri records through the car's own Siri microphone path and noise reduction. Falls back to the normal microphone. |
+| Show calls to the car, Tag music as CarPlay | Sound | Off, off. Copy the stock CarPlay app: mirror calls into the car's Telecom, and mark music as the car's CarPlay source. Both worked in an SWI165 car on 0.7.0. |
+| Car phone mode for calls (test) | Help > Tests | Off. Tells the car's audio policy a CarPlay call is on. Does nothing while the car echo canceller is working. Not yet tried in the car. |
 | Screen size reported to iPhone | Display | Automatic. Stock (244 x 80 mm) tells the iPhone the car's own app's physical size, which changes how big CarPlay draws icons and text; the picture size is unchanged. Applies after you reconnect. Not yet tried in the car. |
-| Narrow-band calls (test) | Sound | Off. Offers the iPhone only 8 kHz audio for calls, as the car's own app can. Siri and music are unchanged. Applies after you reconnect. Not yet tried in the car. |
-| Use car's MFi chip (test) | Car > Authentication | Off. Uses the car's own Apple authentication chip instead of the identity built into the app. Applies after you reconnect; if the chip can't be used the app falls back to its own identity for that connection. Not yet tried in the car. The app also always probes the chip read-only and writes the result to the report. |
-| Siri microphone as PCM (test), Record microphone (test) | Sound | Off, off (mg4.98). PCM sends Siri plain audio instead of Opus. Recording keeps the first 10 s of each Siri request and call on the car; **Download to iPhone** sends them with the report as a zip. |
+| Narrow-band calls (test) | Help > Tests | Off. Offers the iPhone only 8 kHz audio for calls, as the car's own app can. Siri and music are unchanged. Applies after you reconnect. Not yet tried in the car. |
+| Use car's MFi chip | Car > Authentication | Off. Uses the car's own Apple authentication chip instead of the identity built into the app. Applies after you reconnect; if the chip can't be used the app falls back to its own identity for that connection. Worked in the car on 0.7.0. The app also always probes the chip read-only and writes the result to the report. |
+| Siri microphone as PCM (test), Record microphone (test) | Help > Tests | Off, off (mg4.98). PCM sends Siri plain audio instead of Opus. Recording keeps the first 10 s of each Siri request and call on the car; **Download to iPhone** sends them with the report as a zip. |
 | Send location to iPhone | Car > Driving | On (mg4.90). Asks for location permission once. Sends the car's wheel speed with it. |
 | Video while parked | Car > Driving | Off. Lets iOS 27 video apps play on the car screen, only while the car reads gear P. DRM video such as Apple TV+ won't play. |
 | Dark mode at sunset | Car > Appearance | Off (mg4.92). Off follows the car's day/night, which changes with the headlights. On uses sunset and sunrise at the car's position. |
-| Car battery on iPhone, Directions on the dashboard (test) | Car | As before. |
-| Song on the dashboard (test) | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service. Probably needs **Tag music as CarPlay (test)** too. Not yet tried in the car. |
-| Apple Maps on the dashboard (test) | Car | Off. Draws a small live map on the dashboard's navigation page, if the car lets apps draw there. Try it parked first. Not yet tried in the car. |
-| Keep the car hotspot on 5 GHz (test) | Connection | Off. Shown for Car hotspot only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz; turning it off puts both back, so do that before removing the app. Not yet tried in the car. |
-| Ask for sound as the car's CarPlay (test) | Sound | Off. Asks the car for sound under the name of its own CarPlay app. Not yet tried in the car. |
+| Car battery on iPhone, Directions on the dashboard | Car | As before. |
+| Song on the dashboard | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service. Turn on **Tag music as CarPlay** too. Worked in the car on 0.7.0. |
+| Apple Maps on the dashboard (test) | Help > Tests | Off. Draws a small live map on the dashboard's navigation page, if the car lets apps draw there and says which page is open. No map showed in the car on 0.7.0. Try it parked first. |
+| Keep the car hotspot on 5 GHz | Connection | Off. Shown for Car hotspot only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz; turning it off puts both back, so do that before removing the app. Worked in the car on 0.7.0. |
 | Diagnostics, updates, permissions | General, Help, About | Settings changes are listed in the diagnostic report. |
 
 Hidden on MG4 because the firmware profile sets them: audio focus, advanced audio channel mapping, and the music audio channel.

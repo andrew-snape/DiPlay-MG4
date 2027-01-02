@@ -70,6 +70,7 @@ import com.shilapi.xcertplay.location.AndroidCarPlayLocationProvider
 import com.shilapi.xcertplay.media.AndroidMediaSink
 import com.shilapi.xcertplay.media.AudioMode
 import com.shilapi.xcertplay.media.CarPlayTouchMapper
+import com.shilapi.xcertplay.media.MediaAudioBuffer
 import com.shilapi.xcertplay.network.CarPlayVpnService
 import com.shilapi.xcertplay.orchestration.CarPlayController
 import com.shilapi.xcertplay.orchestration.CarPlayRuntimeConfig
@@ -2944,6 +2945,7 @@ class CarPlayHostActivity : ComponentActivity() {
                 onScreenStreamStateChanged(controllerGeneration, type, active)
             },
             mediaBufferMillis = AirPlayPersistence.loadMediaBufferMillis(this),
+            callBufferMillis = if (wirelessEnabled) MediaAudioBuffer.WIRELESS_CALL_MILLIS else 0,
             onAudioDiagnostic = { message ->
                 diagnosticLog?.append(formattedLogLine(message, System.currentTimeMillis()))
             },
@@ -2951,7 +2953,6 @@ class CarPlayHostActivity : ComponentActivity() {
             tagMediaAsCarPlay = AirPlayPersistence.loadTagMusicAsCarPlay(this),
             carPhoneMode = AirPlayPersistence.loadCarPhoneMode(this),
             callOwnFocus = AirPlayPersistence.loadCallOwnFocus(this),
-            asCarPlayApp = AirPlayPersistence.loadSoundAsCarPlay(this),
             clusterVideoSize = clusterVideoSize,
         )
     }
@@ -3215,8 +3216,7 @@ class CarPlayHostActivity : ComponentActivity() {
         appendLog(
             "SWI165 tests: song=${if (AirPlayPersistence.loadClusterSong(this)) "on" else "off"} " +
                 "map=${if (AirPlayPersistence.loadClusterMap(this)) "on" else "off"} " +
-                "hotspot5GHz=${if (AirPlayPersistence.loadHotspot5Ghz(this)) "on" else "off"} " +
-                "soundAsCarPlay=${if (AirPlayPersistence.loadSoundAsCarPlay(this)) "on" else "off"}",
+                "hotspot5GHz=${if (AirPlayPersistence.loadHotspot5Ghz(this)) "on" else "off"}",
         )
         Mg4CarIntegration.attach(this, next, renderer) { appendLog(it) }
         Mg4ClusterMap.attach(this, next, renderer) { appendLog(it) }

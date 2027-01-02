@@ -3,11 +3,12 @@ package com.shilapi.xcertplay.media
 /**
  * Jitter buffer for streams mapped to the media channel. Wireless CarPlay delivers audio over the same Wi-Fi link as
  * video; radio gaps of several hundred milliseconds are normal, so music needs a buffer that
- * outlasts them. Calls, Siri and navigation prompts keep the small low-latency buffer.
+ * outlasts them. Siri and navigation prompts keep the small low-latency buffer; calls start a little
+ * later ([WIRELESS_CALL_MILLIS]).
  */
 object MediaAudioBuffer {
     // MG4/SWI69 commonly delivers wireless media in bursts separated by 400-600 ms.
-    // Calls, Siri and navigation do not use this value and remain low latency.
+    // Calls, Siri and navigation do not use this value.
     const val DEFAULT_MILLIS = 750
     val presets = listOf(500, DEFAULT_MILLIS, 1000, 2000)
 
@@ -19,14 +20,41 @@ object MediaAudioBuffer {
 
     data class Plan(val trackBufferBytes: Int, val startBytes: Int)
 
-    /** AudioTrack capacity and the amount to queue before play() for one output stream. */
-    fun plan(isMedia: Boolean, sampleRate: Int, channels: Int, minBufferBytes: Int, mediaMillis: Int): Plan {
+    /**
+     * Over Wi-Fi the iPhone can send call audio in bursts about 60 ms apart, and the low-latency start
+     * level (about 40 ms) ran dry after each burst on another head unit, so calls broke up. Only the first
+     * fill gets it. Siri and prompts are left out: a sound shorter than the start level would wait for the
+     * tail timeout. Calls on the car's own phone output have their own buffer and don't use this.
+     */
+    const val WIRELESS_CALL_MILLIS = 120
+
+    /**
+     * AudioTrack capacity and the amount to queue before play() for one output stream. [callMillis] above
+     * zero, passed for a call only, queues at least that much before it starts, with the same headroom.
+     */
+    fun plan(
+        isMedia: Boolean,
+        sampleRate: Int,
+        channels: Int,
+        minBufferBytes: Int,
+        mediaMillis: Int,
+        callMillis: Int = 0,
+    ): Plan {
         val lowLatency = Plan(
             trackBufferBytes = maxOf(minBufferBytes * 4, MIN_TRACK_BUFFER_BYTES),
             startBytes = maxOf(minBufferBytes, MIN_START_BUFFER_BYTES),
         )
-        if (!isMedia) return lowLatency
         val bytesPerSecond = sampleRate.toLong() * channels.coerceIn(1, 2) * 2
+        if (!isMedia) {
+            if (callMillis <= 0) return lowLatency
+            return Plan(
+                trackBufferBytes = maxOf(
+                    (bytesPerSecond * (callMillis + HEADROOM_MILLIS) / 1000).toInt(),
+                    lowLatency.trackBufferBytes,
+                ),
+                startBytes = maxOf((bytesPerSecond * callMillis / 1000).toInt(), lowLatency.startBytes),
+            )
+        }
         val start = (bytesPerSecond * sanitize(mediaMillis) / 1000).toInt()
         val capacity = (bytesPerSecond * (sanitize(mediaMillis) + HEADROOM_MILLIS) / 1000).toInt()
         return Plan(

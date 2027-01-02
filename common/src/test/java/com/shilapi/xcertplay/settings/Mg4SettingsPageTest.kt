@@ -85,6 +85,11 @@ class Mg4SettingsPageTest {
         assertTrue("Overlay video renderer" in texts())
         assertTrue(page.back())
         assertTrue("CarPlay screen".uppercase() in texts())
+        page.open(SettingsCategory.HELP)
+        tap("Tests")
+        assertTrue("Microphone (test)" in texts())
+        assertTrue(page.back())
+        assertTrue("Tests" in texts())
     }
 
     @Test fun pickerSavesAndGoesBack() {

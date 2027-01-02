@@ -44,4 +44,22 @@ class MediaAudioBufferTest {
         assertEquals(57_600, MediaAudioBuffer.startBytesFor(57_600, 134_400, 2_048))
         assertEquals(57_600, MediaAudioBuffer.startBytesFor(57_600, 0, 2_048))
     }
+
+    @Test
+    fun `wireless calls start with the call delay plus headroom`() {
+        // 48 kHz mono call: 96 bytes per ms.
+        val plan = MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 3_840, mediaMillis = 1000,
+            callMillis = MediaAudioBuffer.WIRELESS_CALL_MILLIS)
+        assertEquals(11_520, plan.startBytes)
+        assertEquals(30_720, plan.trackBufferBytes)
+    }
+
+    @Test
+    fun `the call delay leaves music alone and never undercuts the device minimum`() {
+        assertEquals(MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 500),
+            MediaAudioBuffer.plan(true, 48_000, 2, minBufferBytes = 7_680, mediaMillis = 500, callMillis = 120))
+        val plan = MediaAudioBuffer.plan(false, 48_000, 1, minBufferBytes = 20_000, mediaMillis = 500, callMillis = 120)
+        assertEquals(20_000, plan.startBytes)
+        assertEquals(80_000, plan.trackBufferBytes)
+    }
 }

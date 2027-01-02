@@ -42,13 +42,19 @@ object VehicleIntegration {
 
     /**
      * The page the dashboard shows (1 navigation, 2 media), or null when the car doesn't say. The
-     * property is from MG4Play (Skittle6938/MG4Link); not checked on SWI165.
+     * property and both ways to read it are from MG4Play (Skittle6938/MG4Link). The usual way gave
+     * nothing in the one SWI165 car tried (2027-01-02); the instrument cluster's manager is not tried there.
      */
     fun clusterPage(context: Context): Int? {
         if (!Mg4Firmware.supported()) return null
         CarProperties.connect(context.applicationContext)
-        return CarProperties.int(PROP_CLUSTER_PAGE) ?: CarProperties.int(PROP_CLUSTER_PAGE, area = 0)
+        return CarProperties.clusterInt(PROP_CLUSTER_PAGE)
+            ?: CarProperties.int(PROP_CLUSTER_PAGE)
+            ?: CarProperties.int(PROP_CLUSTER_PAGE, area = 0)
     }
+
+    /** Whether the car's property service has answered, so a null [clusterPage] means unreadable. */
+    fun carPropertiesReady(): Boolean = CarProperties.isReady()
 
     /** Gear code: 1 P, 2 R, 3 N, 4 D; null when unreadable. */
     fun rawGear(context: Context): Int? = if (isMg4(context)) Mg4CarSignals.rawGear() else null

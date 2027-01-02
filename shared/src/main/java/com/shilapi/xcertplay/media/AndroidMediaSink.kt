@@ -68,15 +68,12 @@ internal class AudioFocusCoordinator(
      * asks (GAIN_TRANSIENT, voice communication, car source 53). Off: music outranks the call.
      */
     private val callOwnFocus: Boolean = false,
-    /** MG4 test: ask for sound under the stock CarPlay app's name (see [Mg4CarPlayAudioIdentity]). */
-    asCarPlayApp: Boolean = false,
 ) {
     private val phoneHook by lazy { Mg4CarPhoneMode.hook(report) }
 
     private data class Entry(val channel: AudioChannel, val attributes: AudioAttributes)
 
-    private val manager = context?.takeIf { asCarPlayApp }?.let { Mg4CarPlayAudioIdentity.manager(it, report) }
-        ?: context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    private val manager = context?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     // Keys are AudioTracks, or a StockCallAudio.Output for a call on the car's own phone output.
     private val active = LinkedHashMap<Any, Entry>()
     private val callTracks = HashSet<Any>()
@@ -276,6 +273,8 @@ class AndroidMediaSink(
     private val navigationStreamType: Int = AudioChannelMapper.DEFAULT_NAVIGATION_STREAM_TYPE,
     onScreenStreamActiveChanged: ((Int, Boolean) -> Unit)? = null,
     private val mediaBufferMillis: Int = MediaAudioBuffer.DEFAULT_MILLIS,
+    /** Start level for calls; 0 keeps the low-latency level (see [MediaAudioBuffer.plan]). */
+    private val callBufferMillis: Int = 0,
     private val onAudioDiagnostic: (String) -> Unit = {},
     /** True while any music ("media") audio stream is running; called from media threads. */
     private val onMediaAudioChanged: (Boolean) -> Unit = {},
@@ -288,8 +287,6 @@ class AndroidMediaSink(
     private val carPhoneMode: Boolean = false,
     /** MG4 test: calls take the car's audio focus ahead of music (see [AudioFocusCoordinator]). */
     private val callOwnFocus: Boolean = false,
-    /** MG4 test: ask for sound under the stock CarPlay app's name. */
-    private val asCarPlayApp: Boolean = false,
     /** Stream size of the dashboard map (type 111), or null when it isn't offered. */
     private val clusterVideoSize: Pair<Int, Int>? = null,
 ) : MediaSink, SiriAudioControl {
@@ -310,7 +307,6 @@ class AndroidMediaSink(
         callMode = Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
         carPhoneMode = carPhoneMode && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
         callOwnFocus = callOwnFocus && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
-        asCarPlayApp = asCarPlayApp && Build.VERSION.SDK_INT == Build.VERSION_CODES.P && audioMode == AudioMode.CARPLAY_WIFI,
     )
     // Only with Wi-Fi audio: otherwise the car's own phone runs calls and its mute is its own business.
     private val microphoneMute = (appContext?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager)
@@ -516,6 +512,7 @@ class AndroidMediaSink(
             audioMode,
             tagMediaAsCarPlay,
         ).also {
+            if (format.audioType.equals("telephony", ignoreCase = true)) it.callBufferMillis = callBufferMillis
             if (siriMuted.get() && it.siriAudio) it.setMuted(true)
             audioRenderers[id] = it
         }
@@ -967,6 +964,8 @@ private class AudioRenderer(
     /** Siri's own streams: its microphone and its spoken replies, which play as alert or default audio. */
     val siriAudio: Boolean = format.audioType.lowercase() in SIRI_AUDIO_TYPES
     @Volatile private var muted = false
+    /** Start level for a call, set before the first packet; 0 keeps the low-latency level. */
+    var callBufferMillis = 0
 
     fun setMuted(value: Boolean) {
         muted = value
@@ -1185,7 +1184,7 @@ private class AudioRenderer(
         val attributes = audioAttributesFor(selection, streamOverride)
         trackAttributes = attributes
         val plan = MediaAudioBuffer.plan(selection.channel == AudioChannel.MEDIA,
-            format.sampleRate, format.channels, minBuffer, mediaBufferMillis)
+            format.sampleRate, format.channels, minBuffer, mediaBufferMillis, callBufferMillis)
         bytesPerSecond = format.sampleRate * frameBytes
         val built: AudioTrack
         var routeLabel: String

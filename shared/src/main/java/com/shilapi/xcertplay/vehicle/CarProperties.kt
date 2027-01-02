@@ -17,9 +17,13 @@ internal object CarProperties {
     /** AAOS `AREA_GLOBAL`: the car-wide value for a property that has no per-seat or per-wheel area. */
     const val AREA_GLOBAL = 0x1000000
     private const val STATUS_AVAILABLE = 0
+    private const val CLUSTER_SERVICE = "vendorinstrumentcluster"
 
     @Volatile private var propertyManager: Any? = null
     @Volatile private var getProperty: Method? = null
+    /** SAIC's own manager for the instrument cluster, where the firmware has one. */
+    @Volatile private var clusterManager: Any? = null
+    @Volatile private var getClusterProperty: Method? = null
     @Volatile private var connectRequested = false
     @Volatile private var failure: String? = null
 
@@ -37,6 +41,14 @@ internal object CarProperties {
                     Int::class.javaPrimitiveType,
                     Int::class.javaPrimitiveType,
                 )
+                runCatching {
+                    val cluster = carClass.getMethod("getCarManager", String::class.java).invoke(car, CLUSTER_SERVICE)
+                        ?: error("none")
+                    getClusterProperty = cluster.javaClass.getMethod(
+                        "getGlobalProperty", Class::class.java, Int::class.javaPrimitiveType,
+                    )
+                    clusterManager = cluster
+                }.onFailure { Log.i(TAG, "no instrument cluster manager: ${it.javaClass.simpleName}") }
                 propertyManager = manager
                 Log.i(TAG, "car property manager ready")
             }.onFailure {
@@ -48,6 +60,8 @@ internal object CarProperties {
         override fun onServiceDisconnected(name: ComponentName?) {
             propertyManager = null
             getProperty = null
+            clusterManager = null
+            getClusterProperty = null
             connectRequested = false
         }
     }
@@ -78,6 +92,13 @@ internal object CarProperties {
 
     fun int(id: Int, area: Int = AREA_GLOBAL): Int? = read(id, area, Int::class.javaObjectType) as? Int
 
+    /** [id] from the instrument cluster's own manager; null when there isn't one or it has no value. */
+    fun clusterInt(id: Int): Int? {
+        val manager = clusterManager ?: return null
+        val method = getClusterProperty ?: return null
+        return runCatching { value(method.invoke(manager, Int::class.javaObjectType, id)) }.getOrNull() as? Int
+    }
+
     fun boolean(id: Int, area: Int = AREA_GLOBAL): Boolean? =
         read(id, area, Boolean::class.javaObjectType) as? Boolean
 
@@ -85,10 +106,15 @@ internal object CarProperties {
         val manager = propertyManager ?: return null
         val method = getProperty ?: return null
         return runCatching {
-            val holder = method.invoke(manager, boxed, id, area) ?: return@runCatching null
-            val status = holder.javaClass.getMethod("getStatus").invoke(holder) as? Int
-            if (status != STATUS_AVAILABLE) return@runCatching null
-            holder.javaClass.getMethod("getValue").invoke(holder)
+            value(method.invoke(manager, boxed, id, area))
         }.getOrNull()
+    }
+
+    /** The value in a `CarPropertyValue` the car reports as available, or a value returned bare. */
+    internal fun value(holder: Any?): Any? {
+        if (holder == null || holder is Number || holder is Boolean) return holder
+        val status = holder.javaClass.getMethod("getStatus").invoke(holder) as? Int
+        if (status != STATUS_AVAILABLE) return null
+        return holder.javaClass.getMethod("getValue").invoke(holder)
     }
 }
