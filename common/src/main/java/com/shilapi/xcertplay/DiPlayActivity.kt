@@ -1313,29 +1313,14 @@ class DiPlayActivity : ComponentActivity() {
     }
 
     private fun showReportDownload(server: ReportDownloadServer) {
-        val side = minOf(dp(380), (resources.displayMetrics.heightPixels * 0.55).toInt())
-        val qr = ImageView(this).apply {
-            setImageDrawable(BitmapDrawable(resources, qrBitmap(server.url, side)).apply { isFilterBitmap = false })
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = server.url
-        }
         val status = label(getString(R.string.report_download_waiting), 16, TEXT, true).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
         reportDownloadStatus = status
-        val body = column().apply {
-            setPadding(dp(28), dp(16), dp(28), dp(8))
-            addView(label(getString(R.string.download_to_iphone_hint), 16, MUTED))
-            addView(qr, LinearLayout.LayoutParams(side, side).apply { gravity = Gravity.CENTER_HORIZONTAL; topMargin = dp(16) })
-            addView(label(server.url, 15, TEXT).apply {
-                setTextIsSelectable(true); typeface = Typeface.MONOSPACE; gravity = Gravity.CENTER
-                setPadding(0, dp(12), 0, dp(8))
-            })
-            addView(status)
-        }
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.download_to_iphone))
-            .setView(ScrollView(this).apply { addView(body) })
+        val visible = android.graphics.Rect().also { window.decorView.getWindowVisibleDisplayFrame(it) }
+        val height = visible.height().takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val dialog = AlertDialog.Builder(this)
+            .setView(reportDownloadView(server.url, status, height))
             .setNegativeButton(getString(R.string.close), null)
             .setOnDismissListener {
                 if (reportDownload === server) reportDownload = null
@@ -1344,6 +1329,40 @@ class DiPlayActivity : ComponentActivity() {
                 updateDownloadButton()
             }
             .show()
+        dialog.window?.apply {
+            setBackgroundDrawable(rounded(SURFACE, BORDER))
+            setLayout(minOf(dp(980), (resources.displayMetrics.widthPixels * 0.9).toInt()), ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    /**
+     * The QR code beside its text, not under it: the car's screen is wide and low, and the code's last rows were cut
+     * off. [height] is what the whole dialog may take, its Close button included.
+     */
+    internal fun reportDownloadView(url: String, status: View, height: Int): View {
+        val side = minOf(dp(420), height - dp(150)).coerceAtLeast(dp(160))
+        val qr = ImageView(this).apply {
+            setImageDrawable(BitmapDrawable(resources, qrBitmap(url, side)).apply { isFilterBitmap = false })
+            scaleType = ImageView.ScaleType.CENTER
+            background = rounded(Color.WHITE, Color.WHITE)
+            contentDescription = url
+        }
+        val text = column().apply {
+            addView(label(getString(R.string.download_to_iphone), 24, TEXT, true))
+            addView(label(getString(R.string.download_to_iphone_hint), 16, MUTED).apply { setPadding(0, dp(12), 0, 0) })
+            addView(label(url, 15, TEXT).apply {
+                setTextIsSelectable(true); typeface = Typeface.MONOSPACE; setPadding(0, dp(16), 0, dp(16))
+            })
+            addView(status)
+        }
+        return row().apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(28), dp(24), dp(28), dp(8))
+            addView(qr, LinearLayout.LayoutParams(side, side))
+            // Only the text scrolls, if a large font makes it too tall. The code always shows whole.
+            addView(ScrollView(context).apply { addView(text) },
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(28) })
+        }
     }
 
     private fun onReportDownloadFinished(server: ReportDownloadServer, outcome: ReportDownloadServer.Result) {

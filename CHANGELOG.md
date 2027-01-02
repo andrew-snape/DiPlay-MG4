@@ -1,5 +1,8 @@
 # Unreleased
 
+- **Album art stays when you skip to another song on the same album.** With **Song on the dashboard (test)** on, the cover went when the next song came without a picture of its own, as the iPhone does within an album (car log, 2027-01-02). The album's last cover is now kept while the album and artist are the same. The cover also no longer blinks off for a moment as CarPlay starts. The log says `(the album's last one)` when it is used, and when each picture starts. Not yet tried in the car.
+- **Download to iPhone shows the whole QR code.** The code now sits beside its text and fits the car's low, wide screen. Its bottom rows were cut off before. Not yet tried in the car.
+
 # MG4CPlay 0.7.0 (SWI165 fork), 2027-01-01 (pre-release)
 
 Ideas and car facts from MG4Play (Skittle6938/MG4Link), a CarPlay app for other MG4 firmware. The code here is our own. None of it has been tried on SWI165.

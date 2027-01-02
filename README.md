@@ -114,7 +114,7 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | Video while parked | Car > Driving | Off. Lets iOS 27 video apps play on the car screen, only while the car reads gear P. DRM video such as Apple TV+ won't play. |
 | Dark mode at sunset | Car > Appearance | Off (mg4.92). Off follows the car's day/night, which changes with the headlights. On uses sunset and sunrise at the car's position. |
 | Car battery on iPhone, Directions on the dashboard (test) | Car | As before. |
-| Song on the dashboard (test) | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service. Probably needs **Tag music as CarPlay (test)** too. Not yet tried in the car. |
+| Song on the dashboard (test) | Car | Off. Sends CarPlay's song, album art and position to the dashboard and home screen through the car's own CarPlay media service. Probably needs **Tag music as CarPlay (test)** too. Worked in the car on 0.7.0. |
 | Apple Maps on the dashboard (test) | Car | Off. Draws a small live map on the dashboard's navigation page, if the car lets apps draw there. Try it parked first. Not yet tried in the car. |
 | Keep the car hotspot on 5 GHz (test) | Connection | Off. Shown for Car hotspot only. Turns the car's own Wi-Fi off and moves the hotspot to 5 GHz; turning it off puts both back, so do that before removing the app. Not yet tried in the car. |
 | Ask for sound as the car's CarPlay (test) | Sound | Off. Asks the car for sound under the name of its own CarPlay app. Not yet tried in the car. |

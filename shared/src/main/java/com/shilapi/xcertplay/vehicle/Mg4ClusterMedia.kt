@@ -10,6 +10,7 @@ import android.os.IBinder
 import android.os.Parcel
 import android.os.SystemClock
 import com.shilapi.xcertplay.iap2.wire.Iap2Frame
+import com.shilapi.xcertplay.media.AlbumCover
 import com.shilapi.xcertplay.media.ArtworkImage
 import com.shilapi.xcertplay.media.CarPlayNowPlaying
 import com.shilapi.xcertplay.media.NowPlayingSong
@@ -43,11 +44,16 @@ object Mg4ClusterMedia {
     private const val POSITION_MILLIS = 1_000L
     private const val MAX_PICTURES = 4
 
+    /** How long the iPhone may say "no song" before the car is told. It does so for about 0.1 s as CarPlay starts. */
+    private const val NO_SONG_MILLIS = 1_000L
+
     private val handler by lazy { Handler(HandlerThread("mg4-cluster-media").apply { start() }.looper) }
 
     // Everything below is only touched on the handler thread.
     private val nowPlaying = CarPlayNowPlaying()
     private val pictures = LinkedHashMap<Int, ByteArray>()
+    private val cover = AlbumCover()
+    private val sendNoSong = Runnable { sendSong() }
     private var app: Context? = null
     private var connection: ServiceConnection? = null
     private var binder: IBinder? = null
@@ -79,7 +85,8 @@ object Mg4ClusterMedia {
                 // Transfer ids are reused, so the last song's picture must not turn up later.
                 val old = before.artworkId
                 if (old != null && old != nowPlaying.song.artworkId) pictures.remove(old)
-                sendSong()
+                handler.removeCallbacks(sendNoSong)
+                if (nowPlaying.song.title.isEmpty()) handler.postDelayed(sendNoSong, NO_SONG_MILLIS) else sendSong()
             }
             if (change.playback) sendPlayback()
         }
@@ -88,6 +95,7 @@ object Mg4ClusterMedia {
     /** Album art from an iAP2 file transfer; [bytes] is null when a transfer starts or is empty. */
     fun onArtwork(id: Int, bytes: ByteArray?) = handler.post {
         if (bytes == null) {
+            report("Cluster media: picture id=$id starting or empty")
             pictures.remove(id)
             return@post
         }
@@ -97,13 +105,15 @@ object Mg4ClusterMedia {
         pictures.remove(id)
         pictures[id] = picture
         while (pictures.size > MAX_PICTURES) pictures.remove(pictures.keys.first())
-        if (id == nowPlaying.song.artworkId) sendSong()
+        if (id == nowPlaying.song.artworkId && nowPlaying.song.title.isNotEmpty()) sendSong()
     }
 
     /** Clears the song and lets go of the media browser. */
     fun stop() = handler.post {
+        handler.removeCallbacks(sendNoSong)
         nowPlaying.clear()
         pictures.clear()
+        cover.clear()
         if (app == null) return@post
         if (binder != null) {
             sendSong()
@@ -177,7 +187,8 @@ object Mg4ClusterMedia {
     private fun sendSong() {
         if (binder == null) return
         val song = nowPlaying.song
-        val picture = song.artworkId?.let { pictures[it] } ?: ByteArray(0)
+        val own = song.artworkId?.let { pictures[it] }
+        val picture = cover.of(song, own) ?: ByteArray(0)
         val sent = call(TX_METADATA) {
             writeInt(1) // the metadata object is there
             writeSong(song, picture)
@@ -185,7 +196,8 @@ object Mg4ClusterMedia {
         // Names nothing the owner played: the log only needs to show that a song went across.
         report(
             "Cluster media: song sent=$sent titleChars=${song.title.length} artistChars=${song.artist.length} " +
-                "seconds=${song.durationMillis / 1000} picture=${picture.size}",
+                "seconds=${song.durationMillis / 1000} picture=${picture.size}" +
+                if (own == null && picture.isNotEmpty()) " (the album's last one)" else "",
         )
     }
 
