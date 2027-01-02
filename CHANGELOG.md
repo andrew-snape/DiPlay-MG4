@@ -1,5 +1,7 @@
 # Unreleased
 
+# MG4CPlay 0.8.1 (SWI165 fork), 2027-01-02
+
 From a second check of calls, Siri, the microphone and the dashboard against the 0.7.0 car logs. None of it has been tried in the car yet.
 
 - **Declining a call on the car's screen no longer answers it.** With **Show calls to the car** on, declining sent CarPlay the same button as answering. It now sends the decline button. Answering is ignored if the call is already running, as that would hang up. The log says `Telecom: decline from the car -> CarPlay button=3`.
