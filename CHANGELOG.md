@@ -1,5 +1,7 @@
 # Unreleased
 
+# MG4CPlay 0.7.1 (SWI165 fork), 2027-01-02
+
 - **Album art stays when you skip to another song on the same album.** With **Song on the dashboard (test)** on, the cover went when the next song came without a picture of its own, as the iPhone does within an album (car log, 2027-01-02). The album's last cover is now kept while the album and artist are the same. The cover also no longer blinks off for a moment as CarPlay starts. The log says `(the album's last one)` when it is used, and when each picture starts. Not yet tried in the car.
 - **Download to iPhone shows the whole QR code.** The code now sits beside its text and fits the car's low, wide screen. Its bottom rows were cut off before. Not yet tried in the car.
 - **Fewer switches in everyday settings.** Options only used for finding faults are now on one page, Settings > Help > **Tests**. Ones that worked in the car have lost their "(test)" label: show calls to the car, tag music as CarPlay, car echo canceller, song and directions on the dashboard, 5 GHz hotspot and the car's MFi chip. Nothing you had turned on or off changes.
