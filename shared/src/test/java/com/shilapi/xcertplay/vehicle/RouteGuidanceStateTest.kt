@@ -138,7 +138,7 @@ class RouteGuidanceStateTest {
         state.accept(RouteGuidanceState.ROUTE_GUIDANCE_MANEUVER_UPDATE, tlvs(tlv(0x01, 0, 1), tlv(0x03, 1), tlv(0x08, 1)))
         state.accept(
             RouteGuidanceState.ROUTE_GUIDANCE_UPDATE,
-            tlvs(tlv(0x01, 1), tlv(0x0a, 0, 0, 2, 25), tlv(0x0b, *utf8z("600")), tlv(0x0c, 1), tlv(0x0d, 0, 1)),
+            tlvs(tlv(0x01, 1), tlv(0x0a, 0, 0, 2, 25), tlv(0x0b, *utf8z("600")), tlv(0x0c, 2), tlv(0x0d, 0, 1)),
         )
         assertEquals(600, state.current()!!.distanceMeters)
     }
@@ -171,9 +171,18 @@ class RouteGuidanceStateTest {
     fun `a display value far from the raw distance is ignored`() {
         // Protects against a wrong units code: 600 read as kilometres would be 600,000 m.
         assertEquals(null, ManeuverDistance.fromPhone(537, "600", 0))
-        assertEquals(null, ManeuverDistance.fromPhone(537, "abc", 1))
-        assertEquals(null, ManeuverDistance.fromPhone(537, "600", 2))
-        assertEquals(600, ManeuverDistance.fromPhone(537, "600 m", 1))
+        assertEquals(null, ManeuverDistance.fromPhone(537, "abc", 2))
+        assertEquals(null, ManeuverDistance.fromPhone(537, "600", 1))
+        assertEquals(600, ManeuverDistance.fromPhone(537, "600 m", 2))
+    }
+
+    @Test
+    fun `close to the turn the dashboard shows the number CarPlay shows`() {
+        // Raw metres and display text from a drive on 2027-01-02; rounding gave 10, 30 and 0.
+        assertEquals(15, ManeuverDistance.shown(14, "15", 2).meters)
+        assertEquals(25, ManeuverDistance.shown(25, "25", 2).meters)
+        assertEquals(4, ManeuverDistance.shown(4, "4", 2).meters)
+        assertEquals("phone", ManeuverDistance.shown(467, "450", 2).source)
     }
 
     @Test

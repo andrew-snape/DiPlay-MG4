@@ -25,6 +25,10 @@ object AirPlayHid {
     const val MEDIA_HID_UID = 0x2a2a2a2c
     const val TELEPHONY_HID_UID = 0x2a2a2a2d
 
+    /** Places in [telephonyDescriptor]'s usage list. Hook switch answers a ringing call or ends the current one; drop declines. */
+    const val TELEPHONY_HOOK_SWITCH = 1
+    const val TELEPHONY_DROP = 3
+
     internal const val TOUCH_CONTACTS = 2
     private const val BYTES_PER_FINGER = 6
 

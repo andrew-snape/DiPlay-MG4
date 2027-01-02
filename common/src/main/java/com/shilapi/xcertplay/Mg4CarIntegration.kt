@@ -99,7 +99,7 @@ internal object Mg4CarIntegration {
             "car echo canceller=${if (AirPlayPersistence.loadCarEchoCanceller(app)) "on" else "off"} " +
             "microphone=${if (AirPlayPersistence.loadMicrophoneSource(app) == 3) "stock" else "other"}")
         if (showCalls) {
-            CarPlayTelephony.start(app, log) { next.sendTelephonyButton(CarPlayMediaKeys.TELEPHONY_HOOK_SWITCH) }
+            CarPlayTelephony.start(app, log) { button -> next.sendTelephonyButton(button) }
             next.callListener = CarPlayTelephony::onChange
         }
 

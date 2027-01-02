@@ -1,5 +1,12 @@
 # Unreleased
 
+From a second check of calls, Siri, the microphone and the dashboard against the 0.7.0 car logs. None of it has been tried in the car yet.
+
+- **Declining a call on the car's screen no longer answers it.** With **Show calls to the car** on, declining sent CarPlay the same button as answering. It now sends the decline button. Answering is ignored if the call is already running, as that would hang up. The log says `Telecom: decline from the car -> CarPlay button=3`.
+- **One press of the wheel's phone key can't answer and then hang up.** The car may pass the same press on through its own phone system. A second press from there within 1.5 seconds is dropped.
+- **Echo is still removed if the car's canceller drops out.** If the car's phone output or microphone wouldn't open or stopped during a call, the call carried on with no echo removal at all. **Echo suppression on calls** now takes over, if it is on. The log says `software echo suppression on`.
+- **Turn distances on the dashboard match CarPlay under 1 km.** The app misread the iPhone's code for metres and used its own rounding, so 15 m could show as 10 m and 25 m as 30 m. It now uses the number CarPlay shows. Logs say `via phone`.
+
 # MG4CPlay 0.8.0 (SWI165 fork), 2027-01-02
 
 - **Works with the SnapeOS home screen, if you have it.** SnapeOS 0.8.11 and newer can show on its CarPlay card whether CarPlay is connected, the next turn and the song, with play, pause, skip and a Reconnect button. It can also show a small Apple Maps (test), set in SnapeOS and off by default. The map starts at the iPhone's next connection, and only when **Apple Maps on the dashboard** isn't using the iPhone's second picture. Only SnapeOS signed with the same key is answered. Without SnapeOS nothing starts and nothing changes. Not yet tried in the car.

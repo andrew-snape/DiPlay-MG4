@@ -173,6 +173,9 @@ Not yet tried in the car. J1 and J2 are always on. The rest are SWI165 tests, of
 | J12 | With SnapeOS 0.8.11 or newer: connect CarPlay, play a song and go home | SnapeOS's CarPlay card shows the song; play, pause and skip work; a route shows its next turn | None |
 | J13 | In SnapeOS, Settings > **MG4CPlay**, turn on the Apple Maps switch. Connect CarPlay again and go home | Apple Maps shows on the CarPlay card and CarPlay doesn't lag | `Home screen map: offered at ...` |
 | J14 | Without SnapeOS installed: connect CarPlay and play music | Everything as before | No `Home screen map` line |
+| J15 | After 0.8.0, **Show calls to the car** on. Have someone ring you and decline on the car's own call screen, if it appears | The call is declined, not answered | `Telecom: decline from the car -> CarPlay button=3 sent=true` |
+| J16 | Have them ring again. Answer with the wheel's phone key, talk, then hang up with the same key | One press answers and the call stays up; the next press ends it | `Wheel raw key: code=291 ... -> CarPlay call sent=true`; maybe `Telecom: answer from the car -> CarPlay not sent` |
+| J17 | Drive a route with **Directions on the dashboard** on and compare the last 200 m with CarPlay | Same number on both | `Cluster nav: distance raw=... units=2 ... via phone` |
 
 ## Known risks to check in code before release
 

@@ -12,9 +12,45 @@ import android.telecom.PhoneAccount
 import android.telecom.PhoneAccountHandle
 import android.telecom.TelecomManager
 import android.util.Log
+import com.shilapi.xcertplay.airplay.AirPlayHid
 import com.shilapi.xcertplay.media.CarPlayCall
 import com.shilapi.xcertplay.media.CarPlayCallChange
 import com.shilapi.xcertplay.media.CarPlayCallEvent
+
+/**
+ * One press of the wheel's phone key can reach CarPlay twice: from the wheel, and from the car's phone system answering or
+ * ending the mirrored call. The hook switch is a toggle, so the second press would hang up the call just answered. A press
+ * from the other source within [WINDOW_MILLIS] is dropped; two presses from the same source both count.
+ */
+internal class CallPressGuard(private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000L }) {
+    enum class Source { WHEEL, CAR }
+
+    private var lastSource: Source? = null
+    private var lastMillis = 0L
+
+    @Synchronized
+    fun allow(source: Source): Boolean {
+        val now = nowMillis()
+        if (lastSource != null && lastSource != source && now - lastMillis < WINDOW_MILLIS) return false
+        lastSource = source
+        lastMillis = now
+        return true
+    }
+
+    companion object {
+        const val WINDOW_MILLIS = 1_500L
+    }
+}
+
+/** The CarPlay button for what the driver did on the car's own call screen, or null for none. */
+internal object CarCallButton {
+    /** Only a ringing call can be answered; on a running call the hook switch would end it. */
+    fun answer(status: Int): Int? = AirPlayHid.TELEPHONY_HOOK_SWITCH.takeIf { status == CarPlayCall.STATUS_RINGING }
+
+    /** The hook switch answers a ringing call, so declining one needs the drop button. */
+    fun end(status: Int): Int =
+        if (status == CarPlayCall.STATUS_RINGING) AirPlayHid.TELEPHONY_DROP else AirPlayHid.TELEPHONY_HOOK_SWITCH
+}
 
 /**
  * MG4 test (off by default): shows each CarPlay call to the car's Telecom, as the stock AllGo
@@ -42,7 +78,8 @@ internal object CarPlayTelephony {
     private var appContext: Context? = null
     private var handle: PhoneAccountHandle? = null
     private var report: (String) -> Unit = {}
-    private var hookSwitch: () -> Boolean = { false }
+    private var sendButton: (Int) -> Boolean = { false }
+    internal val presses = CallPressGuard()
 
     /** The Telecom connection for [uuid], created before Telecom asks the service for it. */
     @Synchronized
@@ -54,13 +91,13 @@ internal object CarPlayTelephony {
     }
 
     /**
-     * Registers the account. [hook] sends CarPlay's telephone hook switch (answer or end), used
-     * when the car's own call screen answers or hangs up a mirrored call.
+     * Registers the account. [button] sends one of CarPlay's telephone buttons (an [AirPlayHid] telephony
+     * index), used when the car's own call screen answers, declines or hangs up a mirrored call.
      */
     @Synchronized
-    fun start(context: Context, log: (String) -> Unit, hook: () -> Boolean) {
+    fun start(context: Context, log: (String) -> Unit, button: (Int) -> Boolean) {
         report = log
-        hookSwitch = hook
+        sendButton = button
         appContext = context.applicationContext
         val telecom = appContext?.getSystemService(Context.TELECOM_SERVICE) as? TelecomManager
         if (telecom == null) {
@@ -139,7 +176,7 @@ internal object CarPlayTelephony {
             val had = appContext != null
             appContext = null
             handle = null
-            hookSwitch = { false }
+            sendButton = { false }
             if (!had && list.isEmpty()) return
             list
         }
@@ -147,10 +184,14 @@ internal object CarPlayTelephony {
         log("Telecom: session stopped; disconnected ${open.size} call(s)")
     }
 
-    internal fun sendHook(reason: String): Boolean {
-        val sent = hookSwitch()
-        log("Telecom: $reason from the car -> CarPlay hook switch sent=$sent")
-        return sent
+    /** Sends [button] for something done on the car's call screen; null or a wheel press just before sends nothing. */
+    internal fun sendFromCar(reason: String, button: Int?) {
+        val outcome = when {
+            button == null -> "not sent (call is not ringing)"
+            !presses.allow(CallPressGuard.Source.CAR) -> "not sent (the wheel key just did it)"
+            else -> "button=$button sent=${sendButton(button)}"
+        }
+        log("Telecom: $reason from the car -> CarPlay $outcome")
     }
 
     private fun extrasFor(call: CarPlayCall) = Bundle().apply {
@@ -162,8 +203,8 @@ internal object CarPlayTelephony {
     }
 }
 
-/** One mirrored CarPlay call. Answering or hanging up on the car's screen presses CarPlay's hook switch. */
-internal class CarPlayCallConnection(private var call: CarPlayCall) : Connection() {
+/** One mirrored CarPlay call. Answering, declining or hanging up on the car's screen presses CarPlay's buttons. */
+internal class CarPlayCallConnection(@Volatile private var call: CarPlayCall) : Connection() {
     @Volatile private var finished = false
 
     /** Fills in the address and name, then follows the call's state. */
@@ -199,16 +240,16 @@ internal class CarPlayCallConnection(private var call: CarPlayCall) : Connection
     }
 
     override fun onAnswer() {
-        CarPlayTelephony.sendHook("answer")
+        CarPlayTelephony.sendFromCar("answer", CarCallButton.answer(call.status))
     }
 
     override fun onReject() {
-        CarPlayTelephony.sendHook("reject")
+        if (!finished) CarPlayTelephony.sendFromCar("decline", CarCallButton.end(call.status))
         end(DisconnectCause.REJECTED)
     }
 
     override fun onDisconnect() {
-        if (!finished) CarPlayTelephony.sendHook("hang up")
+        if (!finished) CarPlayTelephony.sendFromCar("hang up", CarCallButton.end(call.status))
         end(DisconnectCause.LOCAL)
     }
 

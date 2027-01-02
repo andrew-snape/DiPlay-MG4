@@ -208,9 +208,12 @@ internal class RouteGuidanceState(private val nanoTime: () -> Long = System::nan
 internal object ManeuverDistance {
     internal data class Shown(val meters: Int, val source: String)
 
-    /** iAP2 DistanceToNextManeuverDisplayUnits, as read from the spec: 0 kilometres, 1 metres. Other units are not used in Australia. */
+    /**
+     * iAP2 DistanceToNextManeuverDisplayUnits, as the iPhone sends them: 0 kilometres ("1.2"), 2 metres ("450"), from a
+     * drive on 2027-01-02. Metres were taken to be 1 before, so the phone's own number was never used under 1 km.
+     */
     private const val UNITS_KILOMETRES = 0
-    private const val UNITS_METRES = 1
+    private const val UNITS_METRES = 2
 
     fun shown(rawMeters: Int, text: String?, units: Int?): Shown {
         fromPhone(rawMeters, text, units)?.let { return Shown(it, "phone") }

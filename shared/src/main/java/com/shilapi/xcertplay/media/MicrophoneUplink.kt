@@ -18,6 +18,16 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.util.concurrent.atomic.AtomicBoolean
 
+/** Whether a call frame needs software echo suppression. */
+internal object CallEchoRule {
+    /**
+     * The car cancels echo itself only while the call uses both its phone microphone and its phone output. If either
+     * fell back to the normal path, nothing else removes the echo.
+     */
+    fun needsSuppressor(enabled: Boolean, telephony: Boolean, channels: Int, carMicrophone: Boolean, outputFellBack: Boolean): Boolean =
+        enabled && telephony && channels == 1 && (!carMicrophone || outputFellBack)
+}
+
 /**
  * Captures one PCM microphone stream and sends it back to the phone as sealed CarPlay RTP. One
  * thread reads the recorder, a second encodes and sends.
@@ -59,6 +69,8 @@ internal class MicrophoneUplink(
     @Volatile private var echoCanceler: AcousticEchoCanceler? = null
     // Software echo suppression for calls, used when the head unit has no echo canceller.
     private var echoSuppressor: EchoSuppressor? = null
+    /** Frames come from the car's own phone input, which has the car's echo canceller behind it. */
+    private var carMicrophone = false
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var opusEncoder: OpusEncoder? = null
     private var thread: Thread? = null
@@ -253,6 +265,7 @@ internal class MicrophoneUplink(
                 next.startRecording()
                 recorder = next
                 fallback = next
+                carMicrophone = false
                 sourceUsed = "$sourceUsed, fell back to ${sourceName(fallbackSource)}"
                 return@read next.read(data, offset, length, AudioRecord.READ_BLOCKING)
             }
@@ -312,9 +325,7 @@ internal class MicrophoneUplink(
         val readBuffer = ByteArray(maxOf(frame.size, MIN_READ_BYTES))
         var filled = 0
         recording = MicrophoneRecording.open(config.audioType, config.sampleRate, config.channels)
-        if (config.audioType == "telephony" && config.channels == 1 && CallEchoSuppression.enabled && stockInput == null) {
-            echoSuppressor = EchoSuppressor(EchoReference.shared, config.sampleRate)
-        }
+        carMicrophone = stockInput != null
         val sender = Thread({ sendLoop(socket) }, "carplay-mic-send").apply { isDaemon = true }
         try {
             sender.start()
@@ -397,7 +408,16 @@ internal class MicrophoneUplink(
      * right now, so it can't run after a wait in the queue.
      */
     private fun onFrameCaptured(frame: ByteArray) {
-        echoSuppressor?.let { suppressor ->
+        val suppress = CallEchoRule.needsSuppressor(
+            CallEchoSuppression.enabled, config.audioType == "telephony", config.channels, carMicrophone, StockCallAudio.outputFellBack,
+        )
+        if (suppress && echoSuppressor == null) {
+            echoSuppressor = EchoSuppressor(EchoReference.shared, config.sampleRate)
+            if (StockCallAudio.enabled) {
+                runCatching { report("Microphone ${config.audioType}: car echo canceller not in use for this call; software echo suppression on") }
+            }
+        }
+        if (suppress) echoSuppressor?.let { suppressor ->
             suppressor.process(frame)
             suppressor.lockChange()?.let { line -> runCatching { report("Microphone ${config.audioType}: $line") } }
         }

@@ -1345,15 +1345,18 @@ private class AudioRenderer(
      */
     private fun openStockCallOutput(): Boolean {
         if (format.audioType != "telephony" || !StockCallAudio.enabled) return false
+        StockCallAudio.outputFellBack = false
         val carRate = StockCallAudio.carRate(format.sampleRate)
         if (carRate == null || format.channels != 1) {
             report("Audio: car call path not used: call is ${format.sampleRate} Hz ${format.channels} ch, needs 8, 16, 24 or 48 kHz mono")
+            StockCallAudio.outputFellBack = true
             return false
         }
         val result = StockCallAudio.Output.open(carRate)
         val output = result.getOrNull()
         if (output == null) {
             report("Audio: car call path failed (${result.exceptionOrNull()?.message}); using the normal call track")
+            StockCallAudio.outputFellBack = true
             return false
         }
         stockCallOutput = output
@@ -1439,6 +1442,7 @@ private class AudioRenderer(
      */
     private fun fallBackFromStockCall(output: StockCallAudio.Output, reason: String) {
         stockCallStalled = true
+        StockCallAudio.outputFellBack = true
         audioFocusCoordinator.release(output)
         stockCallOutput = null
         stockCallDownsampler = null
