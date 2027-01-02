@@ -21,6 +21,12 @@ object StockCallAudio {
     /** Test switch: Siri records through the car's Siri microphone path (Nuance processing). MG4 only. */
     @Volatile var siriEnabled: Boolean = false
 
+    /**
+     * The current call plays on the normal call track although [enabled] is on: the car phone output could not open, or
+     * stalled. The car cancels echo only for its phone output, so the microphone then needs the software suppressor.
+     */
+    @Volatile var outputFellBack: Boolean = false
+
     /** android.media.MediaRecorder.AudioSource and the car's vendor input flags. */
     const val SOURCE_MIC = 1
     const val SOURCE_VOICE_RECOGNITION = 6
@@ -137,6 +143,7 @@ object StockCallAudio {
         }
 
         /** Stops capture so a blocked [read] returns; call [close] after the reading thread ends. */
+        @Synchronized // with close: the watchdog must not stop a capture that is being freed
         fun stop() {
             val h = handle
             if (h > 0) runCatching { nativeStopInput(h) }

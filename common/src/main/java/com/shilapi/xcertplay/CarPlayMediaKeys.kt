@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.Looper
 import android.util.Log
 import android.view.KeyEvent
+import com.shilapi.xcertplay.airplay.AirPlayHid
 import com.shilapi.xcertplay.airplay.CarPlayMediaButton
 import com.shilapi.xcertplay.media.SiriAudioControl
 import com.shilapi.xcertplay.orchestration.CarPlayController
@@ -261,7 +262,10 @@ internal object CarPlayMediaKeys {
         }
         val target = synchronized(this) { controller }
         val sent = when (action) {
-            RawKeyAction.CALL_HOOK -> target?.sendTelephonyButton(TELEPHONY_HOOK_SWITCH) ?: false
+            RawKeyAction.CALL_HOOK ->
+                if (CarPlayTelephony.presses.allow(CallPressGuard.Source.WHEEL)) {
+                    target?.sendTelephonyButton(AirPlayHid.TELEPHONY_HOOK_SWITCH) ?: false
+                } else false
             RawKeyAction.SIRI -> target?.requestSiri() ?: false
             null -> null
         }
@@ -280,9 +284,6 @@ internal object CarPlayMediaKeys {
         }
         report("Wheel raw key: code=$code down=$down long=$longPress$suffix$muteSuffix")
     }
-
-    // Index into AirPlayHid's telephony report: usage 0x20, Hook Switch.
-    internal const val TELEPHONY_HOOK_SWITCH = 1
 
     private fun onHardKey(intent: Intent) {
         val keyCode = intent.getIntExtra("KEY_CODE", -1)

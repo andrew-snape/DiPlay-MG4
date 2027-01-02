@@ -5,7 +5,7 @@ Wireless CarPlay for the MG4 head unit. This is a personal fork of
 for an Australian **MG4 on SWI165 firmware** (`SWI165-29176-1100R11`, Android 9,
 AUTUS SAIC MT2712, 1920x720 panel). Upstream is tested on SWI69.
 
-Current build: **0.8.0** (pre-release, not yet tried in the car. On 0.7.0 the song on the dashboard, 5 GHz hotspot and call microphone worked in one SWI165 car). Car-test builds install as
+Current build: **0.8.1** (pre-release, not yet tried in the car. On 0.7.0 the song on the dashboard, 5 GHz hotspot and call microphone worked in one SWI165 car). Car-test builds install as
 `com.shihab.diplay.hudtest`, alongside any upstream `com.shihab.diplay` install.
 Run one at a time. The version has no test suffix from 0.3.2 on.
 
@@ -103,7 +103,7 @@ Some settings only reach a running CarPlay session after it reconnects. Those ro
 | Music buffer | Sound | 750 ms. Try 1000 ms if music skips on a weak Wi-Fi link. 2000 ms (mg4.96) rides out a short dropout and adds about a second of music delay. |
 | Echo suppression on calls | Sound | On (not yet tried in the car). The head unit has no echo canceller, so DiPlay turns the call microphone down while it only hears the other person's own voice coming back from the speakers. |
 | Microphone (test) | Help > Tests | Automatic uses the plain microphone for calls and voice recognition for Siri, the same as Stock. Plain microphone for both or call processing can be chosen to compare. |
-| Car echo canceller for calls | Sound | Off. Worked on one outgoing call in an SWI165 car on 0.7.0. Calls play on the car's own phone output and record from its phone microphone, as the car's own CarPlay does, so the car removes the echo. Falls back to the normal path if that doesn't work. **Test call echo** compares both paths without a call. |
+| Car echo canceller for calls | Sound | Off. Worked on one outgoing call in an SWI165 car on 0.7.0. Calls play on the car's own phone output and record from its phone microphone, as the car's own CarPlay does, so the car removes the echo. Falls back to the normal path, with echo suppression if that is on, if that doesn't work. **Test call echo** compares both paths without a call. |
 | Calls get their own audio focus (test) | Help > Tests | Off (not yet tried on SWI165). A call asks the car for audio ahead of music for the whole call, as the car's own CarPlay does. |
 | Car microphone processing for Siri (test) | Help > Tests | Off (not yet tried on SWI165). Siri records through the car's own Siri microphone path and noise reduction. Falls back to the normal microphone. |
 | Show calls to the car, Tag music as CarPlay | Sound | Off, off. Copy the stock CarPlay app: mirror calls into the car's Telecom, and mark music as the car's CarPlay source. Both worked in an SWI165 car on 0.7.0. |
