@@ -53,14 +53,14 @@ class SettingsModelTest {
         val display = rows(SettingsCategory.DISPLAY, env())
         listOf(SettingRow.OVERLAY_RENDERER, SettingRow.COLOUR_RANGE, SettingRow.SQUARE_CORNERS).forEach {
             assertFalse(it in display)
-            assertTrue(it in SettingsLayout.page(SettingRow.DISPLAY_ADVANCED).flatMap(SettingsGroup::rows))
+            assertTrue(it in SettingsLayout.page(SettingRow.DISPLAY_ADVANCED, env()).flatMap(SettingsGroup::rows))
         }
-        assertEquals(listOf(SettingRow.NAVIGATION_CHANNEL), SettingsLayout.page(SettingRow.SOUND_ADVANCED).flatMap(SettingsGroup::rows))
+        assertEquals(listOf(SettingRow.NAVIGATION_CHANNEL), SettingsLayout.page(SettingRow.SOUND_ADVANCED, env()).flatMap(SettingsGroup::rows))
     }
 
     @Test fun everyPageRowHasAPage() {
         SettingRow.entries.filter { it.kind == RowKind.PAGE }.forEach {
-            assertTrue("$it has no page", SettingsLayout.page(it).isNotEmpty())
+            assertTrue("$it has no page", SettingsLayout.page(it, env()).isNotEmpty())
         }
     }
 
@@ -85,19 +85,32 @@ class SettingsModelTest {
         assertEquals("line ${SettingsChangeLog.MAX_LINES + 4}", lines.last())
     }
 
-    @Test fun carTestSettingsOnlyOnSwi165() {
-        val tests = listOf(SettingRow.SHOW_CALLS_TO_CAR, SettingRow.TAG_MUSIC_CARPLAY, SettingRow.CAR_PHONE_MODE,
-            SettingRow.CAR_ECHO_CANCELLER, SettingRow.CALL_ECHO_TEST, SettingRow.CALL_OWN_FOCUS,
-            SettingRow.SIRI_CAR_MIC, SettingRow.NARROW_BAND_CALLS, SettingRow.SOUND_AS_CARPLAY)
-        tests.forEach {
+    private fun tests(env: SettingsEnvironment) =
+        SettingsLayout.page(SettingRow.TESTS, env).flatMap(SettingsGroup::rows)
+
+    @Test fun carSoundSettingsOnlyOnSwi165() {
+        val rows = listOf(SettingRow.SHOW_CALLS_TO_CAR, SettingRow.TAG_MUSIC_CARPLAY, SettingRow.CAR_ECHO_CANCELLER)
+        rows.forEach {
             assertTrue(it in rows(SettingsCategory.SOUND, env(Generation.SWI165)))
             assertFalse(it in rows(SettingsCategory.SOUND, env(Generation.SWI69)))
             assertFalse(it in rows(SettingsCategory.SOUND, env(Generation.OTHER)))
         }
     }
 
+    @Test fun faultFindingSettingsSitOnTheTestsPage() {
+        val anyCar = listOf(SettingRow.MICROPHONE, SettingRow.SIRI_MIC_PCM, SettingRow.MIC_RECORDING)
+        val swi165 = listOf(SettingRow.CAR_PHONE_MODE, SettingRow.CALL_ECHO_TEST, SettingRow.CALL_OWN_FOCUS,
+            SettingRow.SIRI_CAR_MIC, SettingRow.NARROW_BAND_CALLS, SettingRow.CLUSTER_MAP)
+        assertTrue(SettingRow.TESTS in rows(SettingsCategory.HELP, env()))
+        assertEquals((anyCar + swi165).toSet(), tests(env(Generation.SWI165)).toSet())
+        listOf(Generation.SWI69, Generation.OTHER).forEach { assertEquals(anyCar, tests(env(it))) }
+        SettingsCategory.entries.forEach { category ->
+            assertTrue(rows(category, env()).none { it in anyCar + swi165 })
+        }
+    }
+
     @Test fun dashboardAndHotspotTestsOnlyOnSwi165() {
-        val dashboard = listOf(SettingRow.CLUSTER_SONG, SettingRow.CLUSTER_MAP)
+        val dashboard = listOf(SettingRow.CLUSTER_SONG, SettingRow.CLUSTER_DIRECTIONS)
         assertTrue(rows(SettingsCategory.CAR, env(Generation.SWI165)).containsAll(dashboard))
         assertFalse(rows(SettingsCategory.CAR, env(Generation.SWI69)).any { it in dashboard })
         assertTrue(SettingRow.HOTSPOT_5GHZ in rows(SettingsCategory.CONNECTION, env(connection = ConnectionChoice.CAR_HOTSPOT)))

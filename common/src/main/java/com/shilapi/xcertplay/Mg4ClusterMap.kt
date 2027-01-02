@@ -64,6 +64,14 @@ internal object Mg4ClusterMap {
             log("Cluster map: on, but Android has no dashboard display; not offered")
             return null
         }
+        // The map is only ever shown on the navigation page, so a car that can't say which page is open
+        // would send a second picture over Wi-Fi that nobody sees. The car's answer may not be ready yet
+        // on the first connection; then the map is offered and the page decides later.
+        val page = VehicleIntegration.clusterPage(context)
+        if (page == null && VehicleIntegration.carPropertiesReady()) {
+            log("Cluster map: on, but the car doesn't say which dashboard page is open; not offered")
+            return null
+        }
         val bounds = boundsOn(display)
         log("Cluster map: offered on display=${display.displayId} at ${bounds.x},${bounds.y} side=${bounds.side}")
         return ClusterMapDisplay.config(bounds)

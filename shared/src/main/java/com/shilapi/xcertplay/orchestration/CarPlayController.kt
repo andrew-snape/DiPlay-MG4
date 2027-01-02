@@ -134,6 +134,20 @@ internal fun isWirelessHandoffInProgress(
 ): Boolean = handoffRequested || tunnelActive || sessionActive
 
 /**
+ * True when Bluetooth closing should leave CarPlay running over Wi-Fi instead of failing the connection.
+ * A clean Bluetooth EOF reaches the controller as an [IOException] "iAP2 link ended", not as
+ * [Iap2WirelessControlTerminal.CHANNEL_CLOSED]. Once the AirPlay session is up, CarPlay no longer needs it.
+ */
+internal fun isRfcommEofAfterAirPlaySession(
+    error: Throwable,
+    sessionActive: Boolean,
+    frameRendered: Boolean,
+): Boolean =
+    (sessionActive || frameRendered) &&
+        error is IOException &&
+        error.message?.contains("iAP2 link ended") == true
+
+/**
  * Wires the complete wired or wireless CarPlay path: MFi coprocessor discovery, iPhone bring-up,
  * iAP2 control, transport setup, and the AirPlay media/input sessions.
  *
@@ -1262,6 +1276,14 @@ class CarPlayController(
             }
             if (wirelessActiveReported.get() && error !is Error) {
                 debugLog("wireless RFCOMM control ended after tunnel handoff: ${error.message}")
+            } else if (
+                isRfcommEofAfterAirPlaySession(
+                    error,
+                    sessionActive = activeSession != null,
+                    frameRendered = wirelessConnectionProof.hasRenderedFrame(generation),
+                )
+            ) {
+                debugLog("wireless RFCOMM ended after the AirPlay session started; keeping the Wi-Fi AirPlay tunnel alive")
             } else {
                 debugLog("wireless bring-up failed", error)
                 closeWirelessStack()

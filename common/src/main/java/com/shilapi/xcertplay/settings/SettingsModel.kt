@@ -57,7 +57,6 @@ internal enum class SettingRow(val kind: RowKind, val appliesOnReconnect: Boolea
     CALLS_OVER_CARPLAY(RowKind.SWITCH, true),
     SHOW_CALLS_TO_CAR(RowKind.SWITCH, true),
     TAG_MUSIC_CARPLAY(RowKind.SWITCH, true),
-    SOUND_AS_CARPLAY(RowKind.SWITCH, true),
     CAR_PHONE_MODE(RowKind.SWITCH, true),
     CAR_ECHO_CANCELLER(RowKind.SWITCH, true),
     CALL_ECHO_TEST(RowKind.ACTION),
@@ -93,6 +92,7 @@ internal enum class SettingRow(val kind: RowKind, val appliesOnReconnect: Boolea
     DOWNLOAD_REPORT(RowKind.ACTION),
     REPORT_LOCATION(RowKind.ACTION),
     WIRELESS_HELP(RowKind.LINK),
+    TESTS(RowKind.PAGE),
 
     VERSION(RowKind.INFO),
     CREDITS(RowKind.INFO),
@@ -141,32 +141,23 @@ internal object SettingsLayout {
             SettingsGroup("advanced", listOf(SettingRow.DISPLAY_ADVANCED)),
         )
         SettingsCategory.SOUND -> listOf(
-            SettingsGroup("wifi_audio", listOf(SettingRow.WIFI_AUDIO)),
+            SettingsGroup("wifi_audio", listOfNotNull(
+                SettingRow.WIFI_AUDIO,
+                // The music source tag and Telecom mirroring copy the stock app's SAIC audio paths.
+                SettingRow.TAG_MUSIC_CARPLAY.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+            )),
             SettingsGroup("calls", listOfNotNull(
                 SettingRow.CALLS_OVER_CARPLAY,
-                // Telecom mirroring and the music source tag copy the stock app's SAIC audio paths.
                 SettingRow.SHOW_CALLS_TO_CAR.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.TAG_MUSIC_CARPLAY.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.SOUND_AS_CARPLAY.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.CAR_PHONE_MODE.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                // The car's own phone output and microphone, so the head unit cancels call echo (test).
+                // The car's own phone output and microphone, so the head unit cancels call echo.
                 SettingRow.CAR_ECHO_CANCELLER.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.CALL_ECHO_TEST.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.CALL_OWN_FOCUS.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.NARROW_BAND_CALLS.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+                SettingRow.CALL_ECHO_SUPPRESSION,
             )),
             SettingsGroup("buffer", listOf(SettingRow.MUSIC_BUFFER)),
-            SettingsGroup("microphone", listOfNotNull(
-                SettingRow.MICROPHONE,
-                SettingRow.SIRI_MIC_PCM,
-                SettingRow.SIRI_CAR_MIC.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
-                SettingRow.CALL_ECHO_SUPPRESSION,
-                SettingRow.MIC_RECORDING,
-            )),
             SettingsGroup("advanced", listOf(SettingRow.SOUND_ADVANCED)),
         )
         SettingsCategory.CAR -> listOfNotNull(
-            SettingsGroup("cluster", listOf(SettingRow.CLUSTER_DIRECTIONS, SettingRow.CLUSTER_SONG, SettingRow.CLUSTER_MAP))
+            SettingsGroup("cluster", listOf(SettingRow.CLUSTER_DIRECTIONS, SettingRow.CLUSTER_SONG))
                 .takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
             SettingsGroup("location", listOf(SettingRow.SEND_LOCATION)),
             SettingsGroup("parked", listOf(SettingRow.VIDEO_WHILE_PARKED)),
@@ -182,6 +173,7 @@ internal object SettingsLayout {
         SettingsCategory.HELP -> listOf(
             SettingsGroup("diagnostics", listOf(SettingRow.SAVE_REPORT, SettingRow.DOWNLOAD_REPORT, SettingRow.REPORT_LOCATION)),
             SettingsGroup("help", listOf(SettingRow.WIRELESS_HELP)),
+            SettingsGroup("tests", listOf(SettingRow.TESTS)),
         )
         SettingsCategory.ABOUT -> listOf(
             SettingsGroup("about", listOf(SettingRow.VERSION, SettingRow.CREDITS)),
@@ -190,7 +182,7 @@ internal object SettingsLayout {
     }
 
     /** The rows on a [RowKind.PAGE] row's own page. */
-    fun page(row: SettingRow): List<SettingsGroup> = when (row) {
+    fun page(row: SettingRow, env: SettingsEnvironment): List<SettingsGroup> = when (row) {
         SettingRow.DISPLAY_ADVANCED -> listOf(
             SettingsGroup("overlay", listOf(SettingRow.OVERLAY_RENDERER)),
             SettingsGroup("colour", listOf(SettingRow.COLOUR_RANGE)),
@@ -199,13 +191,29 @@ internal object SettingsLayout {
         SettingRow.SOUND_ADVANCED -> listOf(
             SettingsGroup("navigation", listOf(SettingRow.NAVIGATION_CHANNEL)),
         )
+        // Only for finding faults, so nobody has to weigh these up in the everyday settings.
+        SettingRow.TESTS -> listOfNotNull(
+            SettingsGroup("test_microphone", listOfNotNull(
+                SettingRow.MICROPHONE,
+                SettingRow.SIRI_MIC_PCM,
+                SettingRow.SIRI_CAR_MIC.takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+                SettingRow.MIC_RECORDING,
+            )),
+            SettingsGroup("test_calls", listOf(
+                SettingRow.CAR_PHONE_MODE,
+                SettingRow.CALL_OWN_FOCUS,
+                SettingRow.NARROW_BAND_CALLS,
+                SettingRow.CALL_ECHO_TEST,
+            )).takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+            SettingsGroup("test_map", listOf(SettingRow.CLUSTER_MAP)).takeIf { env.generation == Mg4FirmwareProfile.Generation.SWI165 },
+        )
         else -> emptyList()
     }
 
     /** Every row the screen can show for [env], including those on their own pages. */
     fun allRows(env: SettingsEnvironment): List<SettingRow> = categories.flatMap { category ->
         groups(category, env).flatMap { group ->
-            group.rows.flatMap { row -> listOf(row) + page(row).flatMap(SettingsGroup::rows) }
+            group.rows.flatMap { row -> listOf(row) + page(row, env).flatMap(SettingsGroup::rows) }
         }
     }
 }

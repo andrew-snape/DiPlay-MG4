@@ -282,7 +282,7 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
             val parent = stack.getOrNull(stack.lastIndex - 1)?.let(::rowTitle) ?: title(category)
             content.addView(ui.navBar(parent, rowTitle(top)) { back() })
             content.addView(View(activity), LinearLayout.LayoutParams(1, ui.dp(16)))
-            if (top.kind == RowKind.PICKER) pickerPage(content, top) else groups(content, SettingsLayout.page(top), env)
+            if (top.kind == RowKind.PICKER) pickerPage(content, top) else groups(content, SettingsLayout.page(top, env), env)
         }
         val frame = FrameLayout(activity)
         frame.addView(scroller(locationKey(), content).also { detailScroll = it }, FrameLayout.LayoutParams(-1, -1))
@@ -338,6 +338,9 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
         "system" -> R.string.settings_header_permissions
         "diagnostics" -> R.string.diagnostics
         "help" -> R.string.settings_header_help
+        "test_microphone" -> R.string.settings_header_test_microphone
+        "test_calls" -> R.string.settings_header_test_calls
+        "test_map" -> R.string.settings_header_test_map
         "licences" -> R.string.made_possible_by_open_source
         else -> null
     }?.let(activity::getString)
@@ -372,19 +375,27 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
             "overlay" -> add(R.string.overlay_video_renderer_description)
             "colour" -> add(R.string.settings_footer_colour_range)
             "corners" -> add(R.string.plain_display_area_description)
-            "wifi_audio" -> add(R.string.carplay_wifi_audio_description)
+            "wifi_audio" -> {
+                add(R.string.carplay_wifi_audio_description)
+                if (env.generation == Mg4FirmwareProfile.Generation.SWI165) add(R.string.settings_footer_tag_music)
+            }
             "calls" -> {
                 add(R.string.calls_over_carplay_only_description)
                 if (env.generation == Mg4FirmwareProfile.Generation.SWI165) {
-                    add(R.string.settings_footer_car_tests)
-                    add(R.string.mg4_sound_as_carplay_description)
+                    add(R.string.settings_footer_show_calls)
                     add(R.string.settings_footer_car_echo_canceller)
-                    add(R.string.settings_footer_call_own_focus)
-                    add(R.string.settings_footer_narrow_band)
                 }
             }
             "buffer" -> add(R.string.settings_footer_buffer)
-            "microphone" -> {
+            "tests" -> add(R.string.settings_footer_tests)
+            "test_calls" -> {
+                add(R.string.settings_footer_car_phone_mode)
+                add(R.string.settings_footer_call_own_focus)
+                add(R.string.settings_footer_narrow_band)
+                add(R.string.settings_footer_call_echo_test)
+            }
+            "test_map" -> add(R.string.mg4_cluster_map_description)
+            "test_microphone" -> {
                 add(R.string.settings_footer_microphone)
                 if (env.generation == Mg4FirmwareProfile.Generation.SWI165) add(R.string.settings_footer_siri_car_mic)
             }
@@ -392,7 +403,6 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
             "cluster" -> {
                 add(R.string.mg4_cluster_directions_description)
                 add(R.string.mg4_cluster_song_description)
-                add(R.string.mg4_cluster_map_description)
             }
             "location" -> add(R.string.sends_precise_android_location_as_carplay_gps_data_when_th)
             "parked" -> add(R.string.settings_footer_video_while_parked)
@@ -457,7 +467,6 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
         SettingRow.CLUSTER_SONG -> R.string.mg4_cluster_song
         SettingRow.CLUSTER_MAP -> R.string.mg4_cluster_map
         SettingRow.HOTSPOT_5GHZ -> R.string.mg4_hotspot_5ghz
-        SettingRow.SOUND_AS_CARPLAY -> R.string.mg4_sound_as_carplay
         SettingRow.CAR_MFI_CHIP -> R.string.use_car_mfi_chip
         SettingRow.SEND_LOCATION -> R.string.settings_send_location
         SettingRow.VIDEO_WHILE_PARKED -> R.string.mg4_video_while_parked
@@ -472,6 +481,7 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
         SettingRow.DOWNLOAD_REPORT -> R.string.download_to_iphone
         SettingRow.REPORT_LOCATION -> R.string.choose_save_location
         SettingRow.WIRELESS_HELP -> R.string.wireless_connection_help
+        SettingRow.TESTS -> R.string.settings_tests
         SettingRow.VERSION -> R.string.settings_version
         SettingRow.CREDITS -> R.string.settings_credits
     })
@@ -591,7 +601,6 @@ internal class Mg4SettingsPage(private val activity: Activity, private val host:
                 SettingRow.CLUSTER_DIRECTIONS -> switch(AirPlayPersistence.loadClusterDirections(activity)) { AirPlayPersistence.saveClusterDirections(activity, it) }
                 SettingRow.CLUSTER_SONG -> switch(AirPlayPersistence.loadClusterSong(activity)) { AirPlayPersistence.saveClusterSong(activity, it) }
                 SettingRow.CLUSTER_MAP -> switch(AirPlayPersistence.loadClusterMap(activity)) { AirPlayPersistence.saveClusterMap(activity, it) }
-                SettingRow.SOUND_AS_CARPLAY -> switch(AirPlayPersistence.loadSoundAsCarPlay(activity)) { AirPlayPersistence.saveSoundAsCarPlay(activity, it) }
                 SettingRow.HOTSPOT_5GHZ -> switch(AirPlayPersistence.loadHotspot5Ghz(activity)) { on ->
                     AirPlayPersistence.saveHotspot5Ghz(activity, on)
                     if (!on) {
