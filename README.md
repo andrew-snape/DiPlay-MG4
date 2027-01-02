@@ -61,6 +61,7 @@ Settings is two panes, like iPad Settings: categories on the left, the chosen on
 | Stock app ports | Calls shown to the car (Telecom) and the music source tag worked in the car on 0.7.0. Car phone mode, screen size and narrow-band calls are not yet tried |
 | Call and Siri microphone | Test build (0.7.0): recording no longer waits for the network, and a microphone the car left muted is opened for CarPlay. Not yet tried in the car |
 | Song and map on the dashboard, 5 GHz hotspot | Song and 5 GHz hotspot worked in the car on 0.7.0. The map did not show: the car didn't say which dashboard page was open. A second way to ask is not yet tried. All optional, off by default |
+| SnapeOS home screen | Optional. With SnapeOS 0.8.11 or newer, its home screen can show the song, next turn and a small Apple Maps. Not needed, and nothing changes without it. Not yet tried in the car |
 | Dark mode | Follows the car's own day/night, which switches with the headlights. Confirmed in the car (2026-11-03): headlights on turned the car, Android and CarPlay dark. Dark mode at sunset is an option (mg4.92: off by default) |
 
 The full test record is in [docs/MG4_SWI165.md](docs/MG4_SWI165.md).

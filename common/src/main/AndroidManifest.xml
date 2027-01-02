@@ -60,6 +60,13 @@
             android:theme="@style/Theme.Xcertplay" />
 
         <!-- MG4 test: shows CarPlay calls to the car's Telecom (setting "Show calls to the car"). -->
+        <!-- Optional: lets the SnapeOS home screen, signed with the same key, show CarPlay. HomeLink checks who asks. -->
+        <service android:name="com.shilapi.xcertplay.HomeLinkService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.shihab.diplay.HOME_LINK" />
+            </intent-filter>
+        </service>
+
         <service
             android:name="com.shilapi.xcertplay.CarPlayConnectionService"
             android:exported="true"

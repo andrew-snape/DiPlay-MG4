@@ -238,6 +238,14 @@ class CarPlayController(
     /** Told when the iPhone starts or stops playing media; may run on any thread. */
     @Volatile var playbackListener: ((Boolean) -> Unit)? = null
 
+    /** The song and whether it plays, for the SnapeOS home screen. Told at once to a new listener. */
+    @Volatile var songListener: ((com.shilapi.xcertplay.media.NowPlayingSong, Boolean) -> Unit)? = null
+        set(value) {
+            field = value
+            synchronized(nowPlaying) { value?.invoke(nowPlaying.song, nowPlaying.playback.playing) }
+        }
+    private val nowPlaying = com.shilapi.xcertplay.media.CarPlayNowPlaying()
+
     private val callTracker = com.shilapi.xcertplay.media.CarPlayCallTracker()
 
     /**
@@ -326,6 +334,10 @@ class CarPlayController(
                 if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.stop()
                 videoListener?.onVideoSessionEnded()
                 synchronized(playbackStatus) { playbackStatus.clear() }?.let { playing -> playbackListener?.invoke(playing) }
+                synchronized(nowPlaying) {
+                    nowPlaying.clear()
+                    songListener?.invoke(nowPlaying.song, false)
+                }
                 callTracker.clear().forEach { change -> callListener?.invoke(change) }
             }
             debugLog("AirPlay session ended peer=${session.host}")
@@ -618,6 +630,14 @@ class CarPlayController(
     private fun onRouteFrame(frame: com.shilapi.xcertplay.iap2.wire.Iap2Frame) {
         if (clusterDirections) com.shilapi.xcertplay.vehicle.Mg4ClusterNavigation.onFrame(frame)
         if (clusterMedia) com.shilapi.xcertplay.vehicle.Mg4ClusterMedia.onFrame(frame)
+        synchronized(nowPlaying) {
+            val before = nowPlaying.playback.playing
+            val change = nowPlaying.accept(frame)
+            // The position alone changes every second; nobody here needs it.
+            if (change?.song == true || nowPlaying.playback.playing != before) {
+                songListener?.invoke(nowPlaying.song, nowPlaying.playback.playing)
+            }
+        }
         synchronized(playbackStatus) { playbackStatus.accept(frame) }?.let { playing -> playbackListener?.invoke(playing) }
         callTracker.accept(frame)?.let { change -> callListener?.invoke(change) }
     }
