@@ -2731,7 +2731,7 @@ class CarPlayHostActivity : ComponentActivity() {
             // its UI is idle. Advertise and listen on a separate port for the DiPlay session.
             port = 7001,
             main = display,
-            cluster = Mg4ClusterMap.displayConfig(this) { appendLog(it) },
+            cluster = clusterMapConfig(),
             rightHandDrive = rightHandDrive,
             hevc = hevcEnabled,
             microphone = microphoneAvailable,
@@ -3219,7 +3219,7 @@ class CarPlayHostActivity : ComponentActivity() {
                 "hotspot5GHz=${if (AirPlayPersistence.loadHotspot5Ghz(this)) "on" else "off"}",
         )
         Mg4CarIntegration.attach(this, next, renderer) { appendLog(it) }
-        Mg4ClusterMap.attach(this, next, renderer) { appendLog(it) }
+        if (!HomeLink.hasMap) Mg4ClusterMap.attach(this, next, renderer) { appendLog(it) }
         if (airPlayConfig.videoInCar) CarPlayVideo.attach(this, next)
         CarPlayBackgroundSession.store(next, renderer, size.width, size.height, this) { completion ->
             runOnUiThread {
@@ -3485,6 +3485,18 @@ class CarPlayHostActivity : ComponentActivity() {
         setConnectionStage(getString(R.string.carplay_start_timed_out_retrying))
         appendLog("Startup watchdog: restarting stalled wireless connection attempt=$startupWatchdogAttempts")
         restartCarPlay("Wireless startup timed out")
+    }
+
+    /** The iPhone's second picture: the dashboard's map, else the SnapeOS home screen's, if either asked. */
+    private fun clusterMapConfig(): com.shilapi.xcertplay.airplay.AirPlayDisplayConfig? {
+        val dashboard = Mg4ClusterMap.displayConfig(this) { appendLog(it) }
+        return HomeLink.mapConfig(this, dashboardHasIt = dashboard != null) { appendLog(it) } ?: dashboard
+    }
+
+    /** Asked for by the SnapeOS home screen: starts again, also after the automatic tries ran out. */
+    internal fun reconnectNow() {
+        reconnectAttempts = 0
+        restartCarPlay("Reconnect asked for from the home screen")
     }
 
     /** Full-stack fallback when an AirPlay-only reconnect is unavailable. */
@@ -3880,6 +3892,10 @@ class CarPlayHostActivity : ComponentActivity() {
 /** Process-local hand-off for keeping the CarPlay session alive while no Activity is visible. */
 internal object CarPlayBackgroundSession {
     @Volatile var active = false
+        set(value) {
+            field = value
+            HomeLink.sessionChanged()
+        }
     private var stopAction: (((() -> Unit)) -> Unit)? = null
     private var stopping = false
     private var owner: Any? = null
@@ -3931,6 +3947,13 @@ internal object CarPlayBackgroundSession {
         this.sink = sink
         this.width = width
         this.height = height
+        HomeLink.sessionChanged()
+    }
+
+    /** Starts a connection that is stuck or gave up again. Nothing while CarPlay is connected. */
+    fun reconnect() {
+        if (active) return
+        (synchronized(this) { owner } as? CarPlayHostActivity)?.let { host -> host.runOnUiThread { host.reconnectNow() } }
     }
 
     @Synchronized

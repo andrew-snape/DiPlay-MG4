@@ -170,6 +170,9 @@ Not yet tried in the car. J1 and J2 are always on. The rest are SWI165 tests, of
 | J9 | After 0.7.0: connect, disconnect and reconnect twice, then use Maps, Music, Siri and touch | Everything connects and works as before. The connection checks changed | No `refused before pair-verify` line |
 | J10 | After 0.7.0: turn **Car echo canceller for calls** off, reconnect and make a call | The other person's voice has no breaks at the start or later | `Audio: ready audioType=telephony ... startMs=120` or more |
 | J11 | After 0.7.0: open Settings > Help > **Tests** | The test switches are there, and ones you had on are still on | None |
+| J12 | With SnapeOS 0.8.11 or newer: connect CarPlay, play a song and go home | SnapeOS's CarPlay card shows the song; play, pause and skip work; a route shows its next turn | None |
+| J13 | In SnapeOS, Settings > **MG4CPlay**, turn on the Apple Maps switch. Connect CarPlay again and go home | Apple Maps shows on the CarPlay card and CarPlay doesn't lag | `Home screen map: offered at ...` |
+| J14 | Without SnapeOS installed: connect CarPlay and play music | Everything as before | No `Home screen map` line |
 
 ## Known risks to check in code before release
 
