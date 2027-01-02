@@ -60,7 +60,7 @@ screen such as MG4Dash never show the stock card, so they don't need it.
 | Car microphone for Siri, calls' own audio focus | Not yet tried on SWI165 (worked on SWI68 in kennyvv's fork). Test plan I17, I18 |
 | Stock app ports | Not yet tried in the car: show calls to the car (Telecom), car phone mode, Tag music as CarPlay, Microphone (stock), vendor call listener, phone focus retry, display report, mute key during Siri, stock native library export. Test plan section I |
 | Microphone sending | Not yet tried in the car: recording and sending on separate threads, and a muted car microphone opened for CarPlay. Always on. Test plan J1, J2 |
-| Sound requested as the car's CarPlay | Not yet tried in the car. Off by default. Test plan J3 |
+| Sound requested as the car's CarPlay | Failed in the car on 0.7.0 (2027-01-02): CarPlay showed music playing with no sound, and the car went back to the radio. Cause not known, no log of it. Leave off. Test plan J3 |
 | Song on the dashboard | Works in the car on 0.7.0 (2027-01-02): song, art and pausing. The art went after a skip; the fix is not yet tried in the car. Feeds the stock media browser with details from MG4Play, only if its binder has the expected name. Off by default. Test plan J4 |
 | Apple Maps on the dashboard | Not yet tried in the car. Needs Android to list a second screen; unknown on SWI165. Page number and position come from MG4Play on other firmware. Off by default. Test plan J5 |
 | Car hotspot on 5 GHz | Not yet tried in the car. Pauses the car's own Wi-Fi. Off by default. Test plan J6 |

@@ -213,7 +213,7 @@
     <string name="mg4_hotspot_5ghz">Keep the car hotspot on 5 GHz (test)</string>
     <string name="mg4_hotspot_5ghz_description">Keep the car hotspot on 5 GHz helps if CarPlay stutters. While it is on, DiPlay turns off the car’s own Wi-Fi and changes the hotspot’s band and channel; the hotspot’s name and password stay the same. Turning it off puts them back, so do that before you remove the app. Not yet tried in the car.</string>
     <string name="mg4_sound_as_carplay">Ask for sound as the car’s CarPlay (test)</string>
-    <string name="mg4_sound_as_carplay_description">Ask for sound as the car’s CarPlay uses the name of the car’s own CarPlay app when music, calls and Siri ask to play, which the dashboard and home screen may look for. If sound goes missing, turn it off. Not yet tried in the car.</string>
+    <string name="mg4_sound_as_carplay_description">Ask for sound as the car’s CarPlay uses the name of the car’s own CarPlay app when music, calls and Siri ask to play, which the dashboard and home screen may look for. Leave it off: in the one car test, CarPlay had no sound and the car went back to the radio.</string>
     <string name="mg4_cluster_directions">Directions on the dashboard (test)</string>
     <string name="mg4_sunset_dark_mode">Dark mode at sunset</string>
     <string name="mg4_sunset_dark_mode_description">Switches CarPlay to dark between sunset and sunrise, worked out from the car’s position and the clock. Off (the default) follows the car’s own day/night, which changes with the headlights.</string>
